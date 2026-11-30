@@ -2418,6 +2418,8 @@ body.locked .app, .app[hidden], .bastille-gate[hidden], .bastille-gate [hidden] 
   const $=id=>document.getElementById(id);
   const money=n=>new Intl.NumberFormat("fr-FR",{minimumFractionDigits:2,maximumFractionDigits:2}).format(Number(n)||0)+" $";
   const num=n=>Number(n)||0;
+  const exactMoney=n=>new Intl.NumberFormat("fr-FR",{minimumFractionDigits:2,maximumFractionDigits:8}).format(num(n))+" $";
+  const costDetail=n=>Math.abs(n*100-Math.round(n*100))>1e-7 ? ` (exact : ${exactMoney(n)})` : "";
   const resourceNameText=value=>String(value??"").trim().toLocaleUpperCase("fr-FR");
   function resourceNoteFormatter(resources){
     const names=[...new Set(resources.map(r=>resourceNameText(r.name)).filter(Boolean))].sort((a,b)=>b.length-a.length);
@@ -2484,7 +2486,8 @@ body.locked .app, .app[hidden], .bastille-gate[hidden], .bastille-gate [hidden] 
     toast(msg.includes("duplicate")?"Ce nom existe déjà.":msg);
   }
   function inventoryStockResources(){return activeResources().filter(r=>r.kind!=="plat" || recipe(r.id));}
-  function stockValue(){return inventoryStockResources().reduce((a,r)=>a+num(r.stock)*num(r.unitPrice),0);}
+  function inventoryUnitCost(r){return recipe(r.id) ? recipeUnitCost(r.id) : num(r.unitPrice);}
+  function stockValue(){return inventoryStockResources().reduce((a,r)=>a+num(r.stock)*inventoryUnitCost(r),0);}
   function pharmacyStockValue(){
     return pharmacyItems.reduce((total,item)=>
       total + Math.max(0,num(item.pharmacy_quantity))*Math.max(0,num(item.pharmacy_price)),0);
@@ -2647,7 +2650,7 @@ $('navigationSave').addEventListener('click',async()=>{
         quantity:num(p.quantity)
       }));
       state.suppliers=(suppliers.data||[]).map(s=>({
-        dbId:s.id,resourceId:s.resource_id,unitPrice:num(s.unit_price ?? res(s.resource_id)?.unitPrice),
+        dbId:s.id,resourceId:s.resource_id,unitPrice:s.unit_price==null?null:num(s.unit_price),
         name:s.supplier_name||"",telegram:s.telegram||"",place:s.location||""
       }));
       state.orders=(orders.data||[]).map(o=>({
@@ -2691,7 +2694,7 @@ $('navigationSave').addEventListener('click',async()=>{
         const isCash=["CAISSE_ENTREE","CAISSE_SORTIE"].includes(h.movement_type);
         const isDeliveryFee=h.movement_type==="FRAIS_LIVRAISON";
         const isStockWithdrawal=h.movement_type==="RETRAIT_STOCK";
-        const withdrawalUnitCost=isStockWithdrawal?(h.production_unit_cost??recipeBatchCost(recipe(h.resource_id))):null;
+        const withdrawalUnitCost=isStockWithdrawal?(h.production_unit_cost??recipeUnitCost(h.resource_id)):null;
         return {
           id:h.id,
           date:h.effective_date||String(h.created_at||"").slice(0,10),
@@ -2952,9 +2955,9 @@ $('navigationSave').addEventListener('click',async()=>{
     const inventoryResources=inventoryStockResources();
     $("inventoryBody").innerHTML=groupedRecipes(inventoryResources,stockType,r=>r.name,
       (label,rows)=>groupHeading(label,5)+rows.map(r=>{
-        const stock=num(r.stock),price=num(r.unitPrice);
+        const stock=num(r.stock),price=inventoryUnitCost(r);
         const stockCell=isAdmin ? `<input class="inv-stock" type="number" min="0" step="0.01" value="${stock}">` : stock;
-        const priceCell=isAdmin ? `<div class="currency-input"><input class="inv-price" type="number" min="0" step="0.01" value="${price.toFixed(2)}"></div>` : money(price);
+        const priceCell=recipe(r.id) ? `${money(price)}<div class="hint">${costDetail(price)}</div>` : isAdmin ? `<div class="currency-input"><input class="inv-price" type="number" min="0" step="0.01" value="${price.toFixed(2)}"></div>` : money(price);
         const status=stock<=0?'<span class="pill red">Épuisé</span>':stock<=5?'<span class="pill red">Faible</span>':'<span class="pill green">Disponible</span>';
         return `<tr class="${stock<=0?"stock-low":""}" data-id="${esc(r.id)}">
           <td class="resource-name">${esc(resourceNameText(r.name))}</td><td>${stockCell}</td><td>${priceCell}</td>
@@ -2962,7 +2965,7 @@ $('navigationSave').addEventListener('click',async()=>{
         </tr>`;
       }).join(""),stockGroupList);
     $("inventoryCount").textContent=inventoryResources.length+" ressources";
-    $("inventoryValue").textContent="Valeur : "+money(inventoryResources.reduce((sum,r)=>sum+num(r.stock)*num(r.unitPrice),0));
+    $("inventoryValue").textContent="Valeur : "+money(stockValue());
   }
   function fillMovementResources(){
     const current=$("mvResource").value;
@@ -3106,7 +3109,7 @@ $('navigationSave').addEventListener('click',async()=>{
     $("removeIngredient").disabled=!ingredients.length;
   }
   const recipeCostMarkup = cost =>
-    `<strong>${money(cost)} / fournée</strong><div class="hint">${money(cost/batchSize)} / unité</div>`;
+    `<strong>${money(cost)} / fournée</strong><div class="hint">${costDetail(cost)}</div><div class="hint">${money(cost/batchSize)} / unité${costDetail(cost/batchSize)}</div>`;
 
   const preparationLine = (id, quantity) => {
     const name=esc(res(id)?.name||id);
@@ -3179,7 +3182,7 @@ $('navigationSave').addEventListener('click',async()=>{
         const rowPlace=savedPlace;
         return `<tr data-id="${esc(s.dbId)}" data-db-id="${esc(s.dbId)}" data-resource-id="${esc(s.resourceId)}" data-place="${esc(rowPlace)}">
           <td class="resource-name"><div class="supplier-ingredient-cell"><span>${esc(r?.name||s.resourceId)}</span>${isAdmin?`<button class="btn danger supplier-delete-ingredient" type="button" data-id="${esc(s.dbId)}" data-resource-id="${esc(s.resourceId)}" data-place="${esc(rowPlace)}" data-name="${esc(r?.name||s.resourceId)}" aria-label="Supprimer ${esc(r?.name||s.resourceId)} de ce lieu" title="Supprimer cet ingrédient du lieu">×</button>`:""}</div></td>
-          <td><div class="currency-input"><input class="sup-price"${readOnly} type="number" min="0" step="0.01" value="${num(s.unitPrice).toFixed(2)}"></div></td>
+          <td><div class="currency-input"><input class="sup-price"${readOnly} type="number" min="0" step="0.01" value="${s.unitPrice==null?"":num(s.unitPrice).toFixed(2)}" placeholder="Non renseigné"></div></td>
           <td><input class="sup-name"${readOnly} value="${esc(s.name)}"></td>
           <td><div class="telegram-cell"><input class="sup-telegram"${readOnly} value="${esc(s.telegram)}" placeholder="Ex. RH6536"><button class="btn ghost copy-telegram-btn" type="button" title="Copier le télégramme" aria-label="Copier le télégramme">⧉</button></div></td>
         </tr>`;
@@ -3854,7 +3857,10 @@ $('navigationSave').addEventListener('click',async()=>{
       setSync("Enregistrement…","busy");
       const jobs=[];
       document.querySelectorAll("#inventoryBody tr[data-id]").forEach(tr=>{
-        jobs.push(db.from("resources").update({stock:Math.max(0,num(tr.querySelector(".inv-stock").value)),unit_price:Math.max(0,num(tr.querySelector(".inv-price").value))}).eq("id",tr.dataset.id));
+        const payload={stock:Math.max(0,num(tr.querySelector(".inv-stock").value))};
+        const price=tr.querySelector(".inv-price");
+        if(price)payload.unit_price=Math.max(0,num(price.value));
+        jobs.push(db.from("resources").update(payload).eq("id",tr.dataset.id));
       });
       const results=await Promise.all(jobs); const bad=results.find(x=>x.error); if(bad)throw bad.error;
       await loadLocalState();toast("Inventaire enregistré en ligne.");
@@ -4239,6 +4245,7 @@ $('navigationSave').addEventListener('click',async()=>{
         if(!id)throw new Error("Fiche fournisseur introuvable.");
         const {error}=await db.from("suppliers").update({active:false}).eq("id",id);
         if(error)throw error;
+        await refreshSupplierCost(deleteIngredient.dataset.resourceId);
         await loadLocalState(false,true);
         toast("Ingrédient retiré du lieu.");
       }catch(err){dbError(err,"Impossible de supprimer cet ingrédient du lieu.");}
@@ -4257,6 +4264,7 @@ $('navigationSave').addEventListener('click',async()=>{
         deletePlace.disabled=true;
         const {error}=await db.rpc("remove_supplier_place",{p_location:place});
         if(error)throw error;
+        for(const id of new Set(state.suppliers.filter(s=>(s.place||"").trim()===place).map(s=>s.resourceId)))await refreshSupplierCost(id);
         await loadLocalState(false,true);
         toast("Lieu fournisseur supprimé.");
       }catch(err){dbError(err,"Impossible de supprimer ce lieu fournisseur.");}
@@ -4324,6 +4332,7 @@ $('navigationSave').addEventListener('click',async()=>{
       const {data,error}=await query.select("id").single();
       if(error)throw error;
       if(!data?.id)throw new Error("L’enregistrement n’a pas été confirmé.");
+      await refreshSupplierCost(resourceId);
       dialog.close();
       await loadLocalState();
       restoreSupplierDrafts(drafts);
@@ -4332,15 +4341,26 @@ $('navigationSave').addEventListener('click',async()=>{
     finally{dialog.dataset.saving="0";$("supplierAddConfirm").disabled=false;$("supplierAddCancel").disabled=false;}
   });
 
+  async function refreshSupplierCost(resourceId){
+    if(!resourceId)return;
+    const {data,error}=await db.from("suppliers").select("unit_price").eq("resource_id",resourceId).eq("active",true);
+    if(error)throw error;
+    const prices=(data||[]).filter(s=>s.unit_price!=null && Number.isFinite(Number(s.unit_price)) && Number(s.unit_price)>=0).map(s=>Number(s.unit_price));
+    if(!prices.length)return;
+    const {error:priceError}=await db.from("resources").update({unit_price:Math.min(...prices)}).eq("id",resourceId);
+    if(priceError)throw priceError;
+  }
   $("saveSuppliers").addEventListener("click",async()=>{
     if(!isAdmin)return;
     try{
+      const affected=new Set();
       for(const tr of document.querySelectorAll("#suppliersBody tr[data-id]")){
-        const resourceId=tr.dataset.resourceId,supplierId=tr.dataset.dbId,price=Math.max(0,num(tr.querySelector(".sup-price").value)),name=tr.querySelector(".sup-name").value.trim(),telegram=tr.querySelector(".sup-telegram").value.trim().toUpperCase();
-        let q=await db.from("resources").update({unit_price:price}).eq("id",resourceId);if(q.error)throw q.error;
+        const resourceId=tr.dataset.resourceId,supplierId=tr.dataset.dbId,raw=tr.querySelector(".sup-price").value.trim(),price=raw===""?null:Math.max(0,num(raw)),name=tr.querySelector(".sup-name").value.trim(),telegram=tr.querySelector(".sup-telegram").value.trim().toUpperCase();
         const payload={unit_price:price,supplier_name:name||null,telegram:telegram||null};
-        q=await db.from("suppliers").update(payload).eq("id",supplierId).eq("active",true);if(q.error)throw q.error;
+        const q=await db.from("suppliers").update(payload).eq("id",supplierId).eq("active",true);if(q.error)throw q.error;
+        if(resourceId)affected.add(resourceId);
       }
+      for(const id of affected)await refreshSupplierCost(id);
       await loadLocalState();toast("Fournisseurs enregistrés dans le registre.");
     }catch(err){dbError(err);}
   });
