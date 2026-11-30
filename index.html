@@ -1285,7 +1285,6 @@ body{background-image:linear-gradient(#07040255,#07040255),var(--rh-wood)}
 .rh-metric-icon,.metric.accent .rh-metric-icon{background:none;border:0;box-shadow:none}
 .rh-metric-icon .rh-reference-icon{width:100%;height:100%;border-radius:50%}
 .section-title>.rh-reference-icon{width:30px;height:32px;margin-right:4px}
-#saveRecipePricing .rh-reference-icon{width:20px;height:23px;margin-right:8px}
 .topbar-bureau-shortcut .rh-reference-icon{width:22px;height:20px}
 
 /* Tableau de bord — boutons verts plus lisibles */
@@ -1420,7 +1419,7 @@ body{background:#030609 var(--rh-wood) center/650px repeat!important;color:#f2ef
 }
 .sd-dashboard-bottom{
   display:grid;
-  grid-template-columns:1.25fr .9fr;
+  grid-template-columns:minmax(0,1fr);
   gap:8px;
   margin-top:8px;
   align-items:stretch;
@@ -1831,27 +1830,6 @@ body.locked .app, .app[hidden], .bastille-gate[hidden], .bastille-gate [hidden] 
       </div>
 
       <div class="sd-dashboard-bottom">
-        <div class="card pricing-card">
-          <h3 class="section-title">Prix de vente des produits <small>modifiables uniquement par l’administrateur</small></h3>
-          <div class="card-body">
-            <div class="table-wrap">
-              <table class="pricing-table">
-                <thead>
-                  <tr>
-                    <th>Recette</th>
-                    <th>Prix comptoir ($)</th>
-                    <th>Prix conseillé ($)</th>
-                  </tr>
-                </thead>
-                <tbody id="recipePricingBody"></tbody>
-              </table>
-            </div>
-            <div class="form-actions admin-only">
-              <button class="btn" id="saveRecipePricing" type="button">Enregistrer les prix</button>
-            </div>
-            <p class="hint">Le « prix conseillé » correspond au tarif recommandé pour le plat ou la boisson. Le « prix comptoir » est celui utilisé pour enregistrer les ventes au comptoir.</p>
-          </div>
-        </div>
         <div class="card sd-orders-overview" id="sdOrdersOverview">
   <h3 class="section-title">
     <span class="sd-orders-overview-heading"><span class="sd-orders-overview-icon" aria-hidden="true"></span><span>Commandes d’ingrédients</span></span>
@@ -2938,27 +2916,6 @@ $('navigationSave').addEventListener('click',async()=>{
       : '<tr><td colspan="4" class="empty">Aucune commande en cours.</td></tr>';
   }
 
-  function renderRecipePricing(){
-    const body=$("recipePricingBody");
-    if(!body)return;
-    body.innerHTML=state.pricing.length?groupedRecipes(state.pricing,p=>p.type,p=>p.productName,
-      (label,rows)=>groupHeading(label,3)+rows.map(p=>{
-        const pharmacyCell=p.pharmacySellable
-          ? (isAdmin
-              ? `<div class="currency-input"><input class="pricing-pharmacy" type="number" min="0" step="0.01" value="${num(p.pharmacyPrice).toFixed(2)}"></div>`
-              : `<strong>${money(p.pharmacyPrice)}</strong>`)
-          : '<span class="not-sold">Non vendu</span>';
-        const recommendedCell=isAdmin
-          ? `<div class="currency-input"><input class="pricing-recommended" type="number" min="0" step="0.01" value="${num(p.recommendedPrice).toFixed(2)}"></div>`
-          : `<strong>${money(p.recommendedPrice)}</strong>`;
-        return `<tr data-pricing-product="${esc(p.productId)}">
-          <td class="resource-name pricing-product">${esc(p.productName)}</td>
-          <td>${pharmacyCell}</td>
-          <td>${recommendedCell}</td>
-        </tr>`;
-      }).join("")):'<tr><td colspan="3" class="empty">Aucune recette.</td></tr>';
-  }
-
   function renderDashboardFinances(){
     const panel=$("dashboardFinances");
     if(!isAdmin){
@@ -2981,7 +2938,6 @@ $('navigationSave').addEventListener('click',async()=>{
   function renderDashboard(){
     renderOrders();
     renderSaintOrdersOverview();
-    renderRecipePricing();
     renderDashboardFinances();
     $("cashBig").textContent=money(state.cash);
     const low=[...inventoryStockResources()]
@@ -3720,34 +3676,6 @@ $('navigationSave').addEventListener('click',async()=>{
   });
 
   $("refreshDebts").addEventListener("click",()=>loadUnpaidDebts());
-
-  $("saveRecipePricing").addEventListener("click",async()=>{
-    if(!isAdmin){toast("Action réservée à l’administrateur.");return;}
-    try{
-      setSync("Enregistrement…","busy");
-      for(const tr of document.querySelectorAll("#recipePricingBody tr[data-pricing-product]")){
-        const productId=tr.dataset.pricingProduct;
-        const item=state.pricing.find(p=>p.productId===productId);
-        const pharmacy=item?.pharmacySellable
-          ? Math.max(0,num(tr.querySelector(".pricing-pharmacy")?.value))
-          : null;
-        const recommended=Math.max(0,num(tr.querySelector(".pricing-recommended")?.value));
-        const cabinetReturn=num(item?.cabinetReturn);
-        const {error}=await db.rpc("admin_set_recipe_pricing",{
-          p_product_resource_id:productId,
-          p_pharmacy_price:pharmacy,
-          p_recommended_price:recommended,
-          p_cabinet_return:cabinetReturn
-        });
-        if(error)throw error;
-      }
-      await loadLocalState();
-      toast("Prix de vente enregistrés.");
-    }catch(err){
-      dbError(err);
-      setSync("Erreur","bad");
-    }
-  });
 
   $("orderIngredient").addEventListener("change",fillOrderSuppliers);
   $("orderSupplier").addEventListener("change",calcNewOrderTotal);
