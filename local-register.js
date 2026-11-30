@@ -4,7 +4,7 @@ window.bastilleBatchSize = 2;
 
 window.bastilleRecipeTypes = Object.freeze({
   entree:"Entrées", plat:"Plats", dessert:"Desserts", boisson:"Boissons",
-  alcool:"Alcools", tabac:"Tabac", autre:"Autres"
+  boisson_chaude:"Boissons chaudes", alcool:"Alcools", tabac:"Tabac", autre:"Autres"
 });
 
 window.openLocalRegister = function (remote) {

@@ -155,6 +155,6 @@ Conséquences :
 - Les grades et les comptes en attente se gèrent désormais dans « Personnels du saloon », accessible depuis le menu de gestion du Patron et des Co-patrons.
 
 
-- Les recettes ont un type modifiable. Elles sont regroupées dans Recettes, Préparation, Inventaire, Comptoir, Entrées / sorties et le tableau des prix. Les recettes et sauvegardes antérieures sans type sont rangées dans Autres.
+- Les recettes ont un type modifiable. « Boissons chaudes » se trouve entre « Boissons » et « Alcools ». Elles sont regroupées dans Recettes, Préparation, Inventaire, Comptoir, Entrées / sorties et le tableau des prix. Les recettes et sauvegardes antérieures sans type sont rangées dans Autres.
 
 - Fabrication par fournées de 2 unités. Les ingrédients sont saisis par fournée. Le registre déduit cette quantité une fois par fournée, ajoute 2 produits et calcule le coût unitaire en divisant le coût de fabrication par 2. Les nouvelles ventes et les nouveaux retraits enregistrent leur coût unitaire.
