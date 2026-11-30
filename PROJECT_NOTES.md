@@ -170,3 +170,5 @@ Conséquences :
 - L’inventaire est consultable par toute l’équipe. La direction seule peut corriger les stocks et les prix à la main. Le stock continue à évoluer avec les mouvements enregistrés.
 
 - Le tableau des prix de vente a été retiré du tableau de bord.
+
+- Les menus sont un type de recette. Le Menu Patriote utilise cinq préparations existantes. Les menus suivent le rendement de deux unités par fournée et sont éditables dans Recettes.

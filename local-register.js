@@ -5,7 +5,7 @@ window.bastilleAlcoholResale = "revente_alcool";
 
 window.bastilleRecipeTypes = Object.freeze({
   entree:"Entrées", plat:"Plats", dessert:"Desserts", boisson:"Boissons",
-  boisson_chaude:"Boissons chaudes", alcool:"Alcools", tabac:"Tabac", autre:"Autres"
+  boisson_chaude:"Boissons chaudes", alcool:"Alcools", tabac:"Tabac", menu:"Menus", autre:"Autres"
 });
 
 window.bastilleIngredientCost = function ingredientCost(id, ingredientsOf, priceOf, path = new Set()) {
