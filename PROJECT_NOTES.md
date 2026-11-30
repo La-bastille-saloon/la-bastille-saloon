@@ -149,3 +149,5 @@ Conséquences :
 - Grades : Patron et Co-patron (administration), Cuisinier, Barman, Salle. Le Patron gère les grades de direction. Les Co-patrons gèrent le personnel. Le premier compte Patron est attribué depuis Supabase après identification du compte de l’utilisateur.
 - La structure et les fonctions sont sous `supabase/`. Les contrôles d’accès sont appliqués par Supabase. Une sauvegarde concurrente ne remplace pas silencieusement une version plus récente du registre.
 - Dans Paramètres, « Transférer mon ancien registre local » importe la copie du navigateur après confirmation. Le bouton s’affiche pour un administrateur si un registre local existe. L’import JSON permet aussi de récupérer une sauvegarde d’un autre appareil.
+
+- Écran de connexion centré, avec le registre masqué et inaccessible jusqu’à validation du compte. Les styles de verrouillage sont intégrés à la page pour prendre effet dès son chargement.

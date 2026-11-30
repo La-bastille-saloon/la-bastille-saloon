@@ -1654,10 +1654,30 @@ body{background:#030609 var(--rh-wood) center/650px repeat!important;color:#f2ef
 <style id="resource-names-uppercase">
 #newRecipeName,#newIngredientName,#supplierNewResourceName,.recipe-name{text-transform:uppercase}
 </style>
-<link rel="stylesheet" href="bastille-theme.css?v=contraste">
+<link rel="stylesheet" href="bastille-theme.css?v=connexion-20261130">
+<style>
+body.locked {overflow:hidden}
+body.locked .app, .app[hidden], .bastille-gate[hidden], .bastille-gate [hidden] {display:none!important}
+.bastille-gate {
+  position:fixed;
+  inset:0;
+  z-index:10000;
+  display:flex;
+  overflow:auto;
+  padding:clamp(0.75rem,4vw,1.25rem);
+  background:#190d0b;
+}
+.bastille-gate > .card {
+  width:min(100%,27rem);
+  flex-shrink:0;
+  margin:auto;
+}
+.bastille-gate h2 {margin-bottom:1rem}
+.bastille-gate .field + .field {margin-top:0.7rem}
+</style>
 </head>
 <body class="locked" data-site-version="2026-11-27-contraste">
-<section id="bastilleGate" class="bastille-gate" aria-labelledby="bastilleGateTitle">
+<section id="bastilleGate" class="bastille-gate" role="dialog" aria-modal="true" aria-labelledby="bastilleGateTitle">
   <div class="card">
     <div class="card-body">
       <h2 id="bastilleGateTitle">La Bastille</h2>
@@ -1689,7 +1709,7 @@ body{background:#030609 var(--rh-wood) center/650px repeat!important;color:#f2ef
 </section>
 
 
-<div class="app" inert>
+<div class="app" hidden inert>
   <aside class="sidebar">
     <div class="brand">
       <div class="seal" aria-hidden="true">LB</div>
@@ -4380,6 +4400,7 @@ $('navigationSave').addEventListener('click',async()=>{
     localAuthorId = profile?.id ?? null;
     document.body.classList.toggle("is-admin",isAdmin);
     document.body.classList.toggle("locked",!unlocked);
+    app.hidden = !unlocked;
     app.inert = !unlocked;
     $("bastilleGate").hidden = unlocked;
     $("bastilleLogin").hidden = !!profile;
