@@ -151,3 +151,5 @@ Conséquences :
 - Dans Paramètres, « Transférer mon ancien registre local » importe la copie du navigateur après confirmation. Le bouton s’affiche pour un administrateur si un registre local existe. L’import JSON permet aussi de récupérer une sauvegarde d’un autre appareil.
 
 - Écran de connexion centré, avec le registre masqué et inaccessible jusqu’à validation du compte. Les styles de verrouillage sont intégrés à la page pour prendre effet dès son chargement.
+
+- Les grades et les comptes en attente se gèrent désormais dans « Personnels du saloon », accessible depuis le menu de gestion du Patron et des Co-patrons.

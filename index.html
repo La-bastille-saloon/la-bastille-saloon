@@ -1750,6 +1750,7 @@ body.locked .app, .app[hidden], .bastille-gate[hidden], .bastille-gate [hidden] 
     <nav class="nav private-nav" id="privateNav" aria-label="Gestion du saloon">
       <div class="private-nav-title user-manage-only">GESTION DU SALOON</div>
       <button class="admin-only" data-view="recipes"><span class="ico">✎</span>Recettes</button>
+      <button class="admin-only" data-view="staff"><span class="ico" aria-hidden="true">♟</span>Personnels du saloon</button>
       <button class="admin-only" id="settingsNav" data-view="settings"><span class="ico">⚙︎</span>Paramètres</button>
     </nav>
   </aside>
@@ -2324,16 +2325,19 @@ body.locked .app, .app[hidden], .bastille-gate[hidden], .bastille-gate [hidden] 
 
 
 
+    <section id="staff" class="view">
+      <div class="card">
+        <div class="card-body">
+          <p class="muted">Choisis un grade pour valider un compte ou modifier les droits d’un membre.</p>
+          <p id="teamStatus" role="status"></p>
+          <div id="teamList"></div>
+          <button class="btn secondary" id="teamRefresh" type="button">Actualiser la liste</button>
+        </div>
+      </div>
+    </section>
+
     <section id="settings" class="view">
       <div class="grid two">
-        <div class="card">
-          <h3 class="section-title">Équipe du saloon</h3>
-          <div class="card-body">
-            <p id="teamStatus" role="status"></p>
-            <div id="teamList"></div>
-            <button class="btn secondary" id="teamRefresh" type="button">Actualiser l’équipe</button>
-          </div>
-        </div>
         <div class="card">
           <h3 class="section-title">Identité du saloon</h3>
           <div class="card-body">
@@ -2570,10 +2574,12 @@ $('navigationSave').addEventListener('click',async()=>{
 });
 
   function setView(id){
+    if (["staff","settings","recipes"].includes(id) && !isAdmin) id="dashboard";
     document.querySelectorAll(".view").forEach(v=>v.classList.toggle("active",v.id===id));
     document.querySelectorAll("#nav button,#privateNav button").forEach(b=>b.classList.toggle("active",b.dataset.view===id));
     const btn=document.querySelector(`#nav button[data-view="${id}"],#privateNav button[data-view="${id}"]`);
     $("pageTitle").textContent=btn?btn.textContent.trim():"La Bastille";
+    if(id==="staff")renderTeam();
     if(id==="pharmacy")loadPharmacy();
     if(id==="debts"){
       setDebtDefaults(false);
@@ -4414,9 +4420,10 @@ $('navigationSave').addEventListener('click',async()=>{
     try {
       $("importBrowser").hidden = !isAdmin || !localStorage.getItem("la-bastille-register-v1");
     } catch (_) { $("importBrowser").hidden = true; }
-    if (!isAdmin && ["settings","recipes"].includes(document.querySelector(".view.active")?.id)) setView("dashboard");
+    if (!isAdmin && ["staff","settings","recipes"].includes(document.querySelector(".view.active")?.id)) setView("dashboard");
     await loadLocalState(false,true);
     await loadNavigation();
+    if (isAdmin && $("staff").classList.contains("active")) await renderTeam();
   }
 
   async function refreshProfile() {
@@ -4465,8 +4472,11 @@ $('navigationSave').addEventListener('click',async()=>{
     status.textContent = "Chargement de l’équipe…";
     try {
       const members = await account.team();
+      if (!isAdmin) return;
       list.replaceChildren();
-      for (const member of members) {
+      const ordered = [...members].sort((a,b) =>
+        Number(Boolean(a.grade))-Number(Boolean(b.grade)) || a.display_name.localeCompare(b.display_name,"fr"));
+      for (const member of ordered) {
         const row = document.createElement("div");
         row.className = "bastille-team-row";
         const name = document.createElement("strong");
@@ -4502,10 +4512,9 @@ $('navigationSave').addEventListener('click',async()=>{
         }
         list.append(row);
       }
-      status.textContent = "";
+      status.textContent = members.length ? "" : "Aucun compte inscrit.";
     } catch(error) { status.textContent = error.message; }
   }
-  $("settingsNav").addEventListener("click",renderTeam);
   $("teamRefresh").addEventListener("click",renderTeam);
 
   $("todayLabel").textContent=new Intl.DateTimeFormat("fr-FR",{day:"2-digit",month:"long",year:"numeric"}).format(new Date());
