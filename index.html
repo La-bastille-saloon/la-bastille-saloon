@@ -1663,6 +1663,7 @@ tr.recipe-group-heading > th{text-align:left;background:#4f251c;color:#f8e8c9;fo
 <link rel="stylesheet" href="bastille-theme.css?v=connexion-20261130">
 <style>
 body.locked {overflow:hidden}
+#dashboardFinances[hidden], body:not(.is-admin) #dashboardFinances {display:none!important}
 body.locked .app, .app[hidden], .bastille-gate[hidden], .bastille-gate [hidden] {display:none!important}
 .bastille-gate {
   position:fixed;
@@ -1782,7 +1783,7 @@ body.locked .app, .app[hidden], .bastille-gate[hidden], .bastille-gate [hidden] 
           <p>Saloon · Saint-Denis · 1889</p>
         </div>
       </div>
-      <div class="grid cards">
+      <div class="grid cards" id="dashboardFinances" hidden>
         <div class="card metric accent">
           <div class="label">Montant de la caisse</div>
           <div class="value" id="dashCash">0,00 $</div>
@@ -2958,19 +2959,31 @@ $('navigationSave').addEventListener('click',async()=>{
       }).join("")):'<tr><td colspan="3" class="empty">Aucune recette.</td></tr>';
   }
 
+  function renderDashboardFinances(){
+    const panel=$("dashboardFinances");
+    if(!isAdmin){
+      panel.hidden=true;
+      panel.querySelectorAll(".value, strong, #dashMonthName").forEach(field=>{field.textContent="";});
+      return;
+    }
+    const inventoryValue=stockValue();
+    $("dashCash").textContent=money(state.cash);
+    $("dashCabinetProfitWeek").textContent=money(weekPharmacyProfit());
+    $("dashPharmacyValue").textContent=money(pharmacyStockValue());
+    $("dashCabinetValue").textContent=money(state.cash+inventoryValue);
+    $("dashStockValue").textContent=money(inventoryValue);
+    $("dashMonthExpenses").textContent=money(monthExpenses());
+    $("dashMonthProfit").textContent=money(monthPharmacyProfit());
+    $("dashMonthName").textContent=new Intl.DateTimeFormat("fr-FR",{month:"long",year:"numeric"}).format(new Date());
+    panel.hidden=false;
+  }
+
   function renderDashboard(){
     renderOrders();
     renderSaintOrdersOverview();
     renderRecipePricing();
-    $("dashCash").textContent=money(state.cash);
-    $("dashCabinetProfitWeek").textContent=money(weekPharmacyProfit());
-    $("dashPharmacyValue").textContent=money(pharmacyStockValue());
-    $("dashCabinetValue").textContent=money(state.cash+stockValue());
-    $("dashStockValue").textContent=money(stockValue());
-    $("dashMonthExpenses").textContent=money(monthExpenses());
-    $("dashMonthProfit").textContent=money(monthPharmacyProfit());
+    renderDashboardFinances();
     $("cashBig").textContent=money(state.cash);
-    $("dashMonthName").textContent=new Intl.DateTimeFormat("fr-FR",{month:"long",year:"numeric"}).format(new Date());
     const low=[...inventoryStockResources()]
       .filter(r=>r.kind!=="plat" || state.recipes.some(rc=>rc.productId===r.id && rc.quickStock!==false))
       .sort((a,b)=>num(a.stock)-num(b.stock))
@@ -3557,7 +3570,7 @@ $('navigationSave').addEventListener('click',async()=>{
         state.recipes.find(rc=>rc.productId===item.product_resource_id)?.pharmacySellable!==false
       ).map(item=>({...item,product_name:resourceNameText(item.product_name||res(item.product_resource_id)?.name||"Recette")}));
       renderPharmacy();
-      if($("dashPharmacyValue"))$("dashPharmacyValue").textContent=money(pharmacyStockValue());
+      if(isAdmin)$("dashPharmacyValue").textContent=money(pharmacyStockValue());
     }catch(err){
       dbError(err,"Impossible de charger le comptoir.");
       if($("pharmacyBody"))$("pharmacyBody").innerHTML='<tr><td colspan="4" class="pharmacy-empty">Impossible de charger le comptoir.</td></tr>';
@@ -4513,6 +4526,7 @@ $('navigationSave').addEventListener('click',async()=>{
     isAdmin = account.admin(profile);
     localAuthorId = profile?.id ?? null;
     document.body.classList.toggle("is-admin",isAdmin);
+    if(!isAdmin)renderDashboardFinances();
     document.body.classList.toggle("locked",!unlocked);
     app.hidden = !unlocked;
     app.inert = !unlocked;

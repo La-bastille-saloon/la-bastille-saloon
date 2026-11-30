@@ -162,3 +162,5 @@ Conséquences :
 - Une préparation peut entrer dans une autre recette via « Préparations utilisées ». La fabrication déduit les unités préparées du stock et valorise leur coût par unité. Les dépendances circulaires et le retrait d’une préparation utilisée sont bloqués.
 
 - Les alcools finis de la Distillerie sont des produits de revente. Ils restent dans les fournisseurs, l’inventaire et les ventes. L’Alcool pur reste un ingrédient. La vente au comptoir demande un tarif renseigné.
+
+- Les cinq cartes financières du tableau de bord sont affichées pour le Patron et les Co-patrons uniquement.
