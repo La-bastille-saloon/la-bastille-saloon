@@ -1,12 +1,17 @@
 "use strict";
 
+window.bastilleRecipeTypes = Object.freeze({
+  entree:"Entrées", plat:"Plats", dessert:"Desserts", boisson:"Boissons",
+  alcool:"Alcools", tabac:"Tabac", autre:"Autres"
+});
+
 window.openLocalRegister = function (remote) {
   const key = "la-bastille-register-v1";
   const schema = {
     cabinet_state: {id:1,cabinet_name:"La Bastille",place:"Saint-Denis · Lemoyne",cash_balance:0},
     navigation_preferences: {id:1,item_order:[],version:0},
     resources: {id:"", name:"", stock:0, unit_price:0, category:"", active:true},
-    recipes: {id:"", name:"", product_resource_id:"", output_quantity:1, active:true},
+    recipes: {id:"", name:"", product_resource_id:"", output_quantity:1, active:true, recipe_type:"autre"},
     recipe_ingredients: {recipe_id:"", ingredient_resource_id:"", quantity:0},
     fabrication_plans: {recipe_id:"", quantity:0},
     suppliers: {id:"", resource_id:null, unit_price:null, supplier_name:null, telegram:null, location:null, active:true},
@@ -36,7 +41,9 @@ window.openLocalRegister = function (remote) {
         const record = {};
         for (const [field,defaultValue] of Object.entries(shape)) {
           const value = row[field] === undefined ? defaultValue : row[field];
-          if (field === "details") {
+          if (field === "recipe_type") {
+            record[field] = Object.hasOwn(window.bastilleRecipeTypes,value) ? value : "autre";
+          } else if (field === "details") {
             if (value !== null && (!Number.isFinite(value?.stock_before) || !Number.isFinite(value?.stock_after))) throw badBackup();
             record[field] = value && {stock_before:value.stock_before,stock_after:value.stock_after};
           } else if (Array.isArray(defaultValue)) {
@@ -157,7 +164,7 @@ window.openLocalRegister = function (remote) {
   }
   const prices = t => t.recipes.filter(row=>row.active).map(recipe=>{
     const id=recipe.product_resource_id;
-    return {product_resource_id:id,product_name:find(t.resources,id)?.name,pharmacy_sellable:!recipe.name.startsWith("__NON_PHARMACY__:"),...t.pricing.find(row=>row.product_resource_id===id)};
+    return {product_resource_id:id,product_name:find(t.resources,id)?.name,pharmacy_sellable:!recipe.name.startsWith("__NON_PHARMACY__:"),...t.pricing.find(row=>row.product_resource_id===id),recipe_type:recipe.recipe_type};
   });
   const queries = {
     get_fabrication_plans:t=>t.fabrication_plans,

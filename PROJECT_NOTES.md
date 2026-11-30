@@ -153,3 +153,6 @@ Conséquences :
 - Écran de connexion centré, avec le registre masqué et inaccessible jusqu’à validation du compte. Les styles de verrouillage sont intégrés à la page pour prendre effet dès son chargement.
 
 - Les grades et les comptes en attente se gèrent désormais dans « Personnels du saloon », accessible depuis le menu de gestion du Patron et des Co-patrons.
+
+
+- Les recettes ont un type modifiable. Elles sont regroupées dans Recettes, Préparation, Inventaire, Comptoir, Entrées / sorties et le tableau des prix. Les recettes et sauvegardes antérieures sans type sont rangées dans Autres.

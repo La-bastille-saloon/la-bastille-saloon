@@ -261,7 +261,7 @@
     .recipe-matrix td:first-child{background:#4f1c25;color:#f5f1eb;font-weight:bold}
     .recipe-matrix th:first-child{background:#3f1b22}
     .recipe-matrix .recipe-cost{min-width:125px;white-space:nowrap;background:rgba(109,65,73,.28)}
-    .recipe-matrix th:nth-child(2){min-width:125px;background:#54232c}
+    .recipe-matrix thead th:nth-child(3){min-width:125px;background:#54232c}
 
     .history-controls{display:grid;grid-template-columns:1fr 1fr 1fr auto;gap:10px;margin-bottom:13px}
     .empty{padding:38px 20px;text-align:center;color:#9f8d6a;font-style:italic}
@@ -1653,6 +1653,8 @@ body{background:#030609 var(--rh-wood) center/650px repeat!important;color:#f2ef
 
 <style id="resource-names-uppercase">
 #newRecipeName,#newIngredientName,#supplierNewResourceName,.recipe-name{text-transform:uppercase}
+.recipe-type-select{min-width:8rem}
+tr.recipe-group-heading > th{text-align:left;background:#4f251c;color:#f8e8c9;font-weight:700}
 </style>
 <link rel="stylesheet" href="bastille-theme.css?v=connexion-20261130">
 <style>
@@ -2138,12 +2140,12 @@ body.locked .app, .app[hidden], .bastille-gate[hidden], .bastille-gate [hidden] 
 
     <section id="craft" class="view">
       <div class="card">
-        <h3 class="section-title">Préparation des plats</h3>
+        <h3 class="section-title">Préparation des recettes</h3>
         <div class="card-body">
           <div class="craft-head">
             <div class="field"><label>Recette</label><select id="craftRecipe"></select></div>
             <div class="field"><label>Quantité à préparer</label><input type="number" id="craftQty" value="1" min="1" step="1"></div>
-            <div class="craft-stock-box"><span>Stock du plat sélectionné</span><strong id="craftProductStock">0</strong></div>
+            <div class="craft-stock-box"><span>Stock du produit sélectionné</span><strong id="craftProductStock">0</strong></div>
             <div class="craft-action-stack">
               <button class="btn good big" id="craftButton">Préparer</button>
               <button class="btn big craft-order-btn" id="orderCraftButton" type="button">Commander</button>
@@ -2166,16 +2168,20 @@ body.locked .app, .app[hidden], .bastille-gate[hidden], .bastille-gate [hidden] 
     <section id="recipes" class="view">
       <div class="grid two">
         <div class="card">
-          <h3 class="section-title">Ajouter une recette <small>ajoute automatiquement le plat à l’inventaire</small></h3>
+          <h3 class="section-title">Ajouter une recette <small>ajoute automatiquement le produit à l’inventaire</small></h3>
           <div class="card-body">
             <div class="form-grid">
               <div class="field">
-                <label>Nom du plat ou de la boisson</label>
+                <label for="newRecipeName">Nom de la recette</label>
                 <input id="newRecipeName" placeholder="Ex. Rôti de bœuf">
               </div>
               <div class="field">
-                <label>Prix unitaire du plat ou de la boisson ($)</label>
+                <label for="newRecipePrice">Prix unitaire ($)</label>
                 <div class="currency-input"><input id="newRecipePrice" type="number" min="0" step="0.01" value="0"></div>
+              </div>
+              <div class="field">
+                <label for="newRecipeType">Type de recette</label>
+                <select id="newRecipeType" required></select>
               </div>
               <div class="field" style="grid-column:1/-1">
                 <label style="display:flex;align-items:center;gap:10px;cursor:pointer;text-transform:none">
@@ -2230,7 +2236,7 @@ body.locked .app, .app[hidden], .bastille-gate[hidden], .bastille-gate [hidden] 
       </div>
 
       <div class="card" style="margin-top:18px">
-        <h3 class="section-title">Recettes du saloon <small>quantités et noms modifiables</small></h3>
+        <h3 class="section-title">Recettes du saloon <small>types, noms et quantités modifiables</small></h3>
         <div class="card-body">
           <div class="table-wrap">
             <table class="recipe-matrix">
@@ -2241,7 +2247,7 @@ body.locked .app, .app[hidden], .bastille-gate[hidden], .bastille-gate [hidden] 
           <div class="form-actions">
             <button class="btn" id="saveRecipes">Enregistrer les recettes</button>
           </div>
-          <p class="hint">Le coût de fabrication est calculé automatiquement à partir du prix actuel de chaque ingrédient × la quantité utilisée dans la recette. Tant que les prix fournisseurs ne sont pas renseignés, le coût peut donc rester à 0,00 $. 0 signifie que l’ingrédient n’entre pas dans la recette. Le bouton « Retirer » enlève la recette de fabrication ainsi que le plat de l’inventaire.</p>
+          <p class="hint">Le coût de fabrication est calculé automatiquement à partir du prix actuel de chaque ingrédient × la quantité utilisée dans la recette. Tant que les prix fournisseurs ne sont pas renseignés, le coût peut donc rester à 0,00 $. 0 signifie que l’ingrédient n’entre pas dans la recette. Le bouton « Retirer » enlève la recette de fabrication ainsi que le produit de l’inventaire.</p>
         </div>
       </div>
     </section>
@@ -2400,7 +2406,7 @@ body.locked .app, .app[hidden], .bastille-gate[hidden], .bastille-gate [hidden] 
 
 <script src="https://cdn.jsdelivr.net/npm/@supabase/supabase-js@2.119.2"></script>
 <script src="bastille-auth.js?v=1"></script>
-<script src="local-register.js?v=shared-1"></script>
+<script src="local-register.js?v=types-recettes"></script>
 <script>
 (async function(){
   if (!window.supabase) {
@@ -2445,6 +2451,24 @@ body.locked .app, .app[hidden], .bastille-gate[hidden], .bastille-gate [hidden] 
   const activeResources=()=>state.resources.filter(r=>r.active!==false);
   const ingredientResources=()=>state.resources.filter(r=>r.active!==false&&r.kind==="ingredient");
   const esc=s=>String(s??"").replace(/[&<>"']/g,m=>({"&":"&amp;","<":"&lt;",">":"&gt;","\"":"&quot;","'":"&#039;"}[m]));
+
+  const recipeTypes = window.bastilleRecipeTypes;
+  const recipeType = value => Object.hasOwn(recipeTypes,value) ? value : "autre";
+  const typeOptions = selected => Object.entries(recipeTypes).map(([key,label])=>
+    `<option value="${key}"${selected===key?" selected":""}>${label}</option>`).join("");
+  const recipeGroupList = Object.entries(recipeTypes);
+  const stockGroupList = [["ingredients","Ingrédients"],...recipeGroupList];
+  const stockType = item => item.kind==="ingredient" ? "ingredients" : recipe(item.id)?.type ?? "autre";
+
+  function groupedRecipes(items, typeOf, nameOf, renderGroup, groups=recipeGroupList){
+    return groups.map(([key,label])=>{
+      const rows=items.filter(item=>typeOf(item)===key)
+        .sort((a,b)=>nameOf(a).localeCompare(nameOf(b),"fr",{sensitivity:"base",numeric:true}));
+      return rows.length ? renderGroup(label,rows) : "";
+    }).join("");
+  }
+  const groupHeading = (label,columns) =>
+    `<tr class="recipe-group-heading"><th colspan="${columns}">${esc(label)}</th></tr>`;
 
   function toast(msg){
     $("toast").textContent=msg;
@@ -2631,7 +2655,7 @@ $('navigationSave').addEventListener('click',async()=>{
         const recipeFlags=String(rc.name||"");
         const nonPharmacy=recipeFlags.startsWith("__NON_PHARMACY__:");
         const quickStock=!recipeFlags.includes("__NO_QUICK_STOCK__:");
-        return {dbId:rc.id,productId:rc.product_resource_id,ingredients:map,outputQuantity:num(rc.output_quantity)||1,pharmacySellable:!nonPharmacy,quickStock};
+        return {dbId:rc.id,productId:rc.product_resource_id,type:recipeType(rc.recipe_type),ingredients:map,outputQuantity:num(rc.output_quantity)||1,pharmacySellable:!nonPharmacy,quickStock};
       });
       state.fabricationPlans=(fabricationPlans.data||[]).map(p=>({
         recipeId:p.recipe_id,
@@ -2666,6 +2690,7 @@ $('navigationSave').addEventListener('click',async()=>{
         return {
           productId:p.product_resource_id,
           productName:resourceNameText(p.product_name||res(p.product_resource_id)?.name||"Recette"),
+          type:recipeType(p.recipe_type),
           pharmacyPrice:p.pharmacy_price==null?null:num(p.pharmacy_price),
           recommendedPrice:num(p.recommended_price),
           cabinetReturn:num(p.cabinet_return),
@@ -2908,21 +2933,22 @@ $('navigationSave').addEventListener('click',async()=>{
   function renderRecipePricing(){
     const body=$("recipePricingBody");
     if(!body)return;
-    body.innerHTML=state.pricing.length?state.pricing.map(p=>{
-      const pharmacyCell=p.pharmacySellable
-        ? (isAdmin
-            ? `<div class="currency-input"><input class="pricing-pharmacy" type="number" min="0" step="0.01" value="${num(p.pharmacyPrice).toFixed(2)}"></div>`
-            : `<strong>${money(p.pharmacyPrice)}</strong>`)
-        : '<span class="not-sold">Non vendu</span>';
-      const recommendedCell=isAdmin
-        ? `<div class="currency-input"><input class="pricing-recommended" type="number" min="0" step="0.01" value="${num(p.recommendedPrice).toFixed(2)}"></div>`
-        : `<strong>${money(p.recommendedPrice)}</strong>`;
-      return `<tr data-pricing-product="${esc(p.productId)}">
-        <td class="resource-name pricing-product">${esc(p.productName)}</td>
-        <td>${pharmacyCell}</td>
-        <td>${recommendedCell}</td>
-      </tr>`;
-    }).join(""):'<tr><td colspan="3" class="empty">Aucune recette.</td></tr>';
+    body.innerHTML=state.pricing.length?groupedRecipes(state.pricing,p=>p.type,p=>p.productName,
+      (label,rows)=>groupHeading(label,3)+rows.map(p=>{
+        const pharmacyCell=p.pharmacySellable
+          ? (isAdmin
+              ? `<div class="currency-input"><input class="pricing-pharmacy" type="number" min="0" step="0.01" value="${num(p.pharmacyPrice).toFixed(2)}"></div>`
+              : `<strong>${money(p.pharmacyPrice)}</strong>`)
+          : '<span class="not-sold">Non vendu</span>';
+        const recommendedCell=isAdmin
+          ? `<div class="currency-input"><input class="pricing-recommended" type="number" min="0" step="0.01" value="${num(p.recommendedPrice).toFixed(2)}"></div>`
+          : `<strong>${money(p.recommendedPrice)}</strong>`;
+        return `<tr data-pricing-product="${esc(p.productId)}">
+          <td class="resource-name pricing-product">${esc(p.productName)}</td>
+          <td>${pharmacyCell}</td>
+          <td>${recommendedCell}</td>
+        </tr>`;
+      }).join("")):'<tr><td colspan="3" class="empty">Aucune recette.</td></tr>';
   }
 
   function renderDashboard(){
@@ -2942,16 +2968,14 @@ $('navigationSave').addEventListener('click',async()=>{
       .filter(r=>r.kind!=="plat" || state.recipes.some(rc=>rc.productId===r.id && rc.quickStock!==false))
       .sort((a,b)=>num(a.stock)-num(b.stock))
       .slice(0,6);
-    $("lowStockPanel").innerHTML=low.length?low.map(r=>`<div style="display:grid;grid-template-columns:1fr auto;gap:12px;align-items:center;padding:9px 0;border-bottom:1px solid rgba(91,134,173,.12)"><div><strong style="color:#dce7f0">${esc(resourceNameText(r.name))}</strong><div class="hint">${r.kind==="plat"?"Plat préparé":"Ingrédient"}</div></div><span class="pill ${num(r.stock)<=5?"red":"gold"}">${num(r.stock)} en stock</span></div>`).join(""):`<div class="empty">Aucune ressource.</div>`;
+    $("lowStockPanel").innerHTML=low.length?low.map(r=>`<div style="display:grid;grid-template-columns:1fr auto;gap:12px;align-items:center;padding:9px 0;border-bottom:1px solid rgba(91,134,173,.12)"><div><strong style="color:#dce7f0">${esc(resourceNameText(r.name))}</strong><div class="hint">${r.kind==="plat"?recipeTypes[recipe(r.id)?.type??"autre"]:"Ingrédient"}</div></div><span class="pill ${num(r.stock)<=5?"red":"gold"}">${num(r.stock)} en stock</span></div>`).join(""):`<div class="empty">Aucune ressource.</div>`;
     const recent=[...state.history].reverse().slice(0,5);
     $("recentPanel").innerHTML=recent.length?recent.map(h=>`<div style="padding:9px 0;border-bottom:1px solid rgba(91,134,173,.12)"><div style="display:flex;justify-content:space-between;gap:10px"><strong style="color:#dce7f0">${esc(typeLabel(h.type))}</strong><span class="muted">${esc(h.date)}</span></div><div class="hint">${esc(h.resourceId?res(h.resourceId)?.name||h.resourceName||"Ressource":h.note||"Caisse")}${h.qty?` · ${h.qty}`:""}</div></div>`).join(""):`<div class="empty">Aucun mouvement enregistré.</div>`;
   }
   function renderInventory(){
-    const inventoryResources=inventoryStockResources()
-      .slice().sort((a,b)=>
-      String(a.name||"").trim().localeCompare(String(b.name||"").trim(),"fr-FR",{sensitivity:"base",numeric:true})
-      || String(a.id||"").localeCompare(String(b.id||"")));
-    $("inventoryBody").innerHTML=inventoryResources.map(r=>`<tr class="${num(r.stock)<=0?"stock-low":""}" data-id="${esc(r.id)}"><td class="resource-name">${esc(resourceNameText(r.name))}</td><td><input class="inv-stock" type="number" min="0" step="0.01" value="${num(r.stock)}"></td><td><div class="currency-input"><input class="inv-price" type="number" min="0" step="0.01" value="${num(r.unitPrice).toFixed(2)}"></div></td><td class="money">${money(num(r.stock)*num(r.unitPrice))}</td><td>${num(r.stock)<=0?'<span class="pill red">Épuisé</span>':num(r.stock)<=5?'<span class="pill red">Faible</span>':'<span class="pill green">Disponible</span>'}</td></tr>`).join("");
+    const inventoryResources=inventoryStockResources();
+    $("inventoryBody").innerHTML=groupedRecipes(inventoryResources,stockType,r=>r.name,
+      (label,rows)=>groupHeading(label,5)+rows.map(r=>`<tr class="${num(r.stock)<=0?"stock-low":""}" data-id="${esc(r.id)}"><td class="resource-name">${esc(resourceNameText(r.name))}</td><td><input class="inv-stock" type="number" min="0" step="0.01" value="${num(r.stock)}"></td><td><div class="currency-input"><input class="inv-price" type="number" min="0" step="0.01" value="${num(r.unitPrice).toFixed(2)}"></div></td><td class="money">${money(num(r.stock)*num(r.unitPrice))}</td><td>${num(r.stock)<=0?'<span class="pill red">Épuisé</span>':num(r.stock)<=5?'<span class="pill red">Faible</span>':'<span class="pill green">Disponible</span>'}</td></tr>`).join(""),stockGroupList);
     $("inventoryCount").textContent=inventoryResources.length+" ressources";
     $("inventoryValue").textContent="Valeur : "+money(inventoryResources.reduce((sum,r)=>sum+num(r.stock)*num(r.unitPrice),0));
   }
@@ -2961,7 +2985,9 @@ $('navigationSave').addEventListener('click',async()=>{
     const withdrawal=type==="RETRAIT_STOCK";
     let resources=activeResources().filter(r=>r.kind==="ingredient" || state.recipes.some(rc=>rc.productId===r.id));
     if(withdrawal)resources=resources.filter(r=>state.recipes.some(rc=>rc.productId===r.id));
-    $("mvResource").innerHTML=resources.map(r=>'<option value="'+esc(r.id)+'">'+esc(resourceNameText(r.name))+'</option>').join("")+
+    $("mvResource").innerHTML=groupedRecipes(resources,stockType,r=>r.name,
+      (label,rows)=>`<optgroup label="${esc(label)}">${rows.map(r=>
+        `<option value="${esc(r.id)}">${esc(resourceNameText(r.name))}</option>`).join("")}</optgroup>`,stockGroupList)+
       (withdrawal?"":'<option value="__OTHER__">Autre (indiquer le motif dans la note ci-dessous)</option>');
     if(resources.some(r=>r.id===current)||(!withdrawal&&current==="__OTHER__"))$("mvResource").value=current;
     const integerQty=withdrawal;
@@ -3019,8 +3045,10 @@ $('navigationSave').addEventListener('click',async()=>{
   }
 
   function renderCraft(){
-    const selected=$("craftRecipe").value || state.recipes[0]?.productId || "";
-    $("craftRecipe").innerHTML=state.recipes.map(rc=>`<option value="${esc(rc.productId)}">${esc(res(rc.productId)?.name||rc.productId)}</option>`).join("");
+    const selected=$("craftRecipe").value;
+    $("craftRecipe").innerHTML=groupedRecipes(state.recipes,rc=>rc.type,rc=>res(rc.productId)?.name||rc.productId,
+      (label,rows)=>`<optgroup label="${esc(label)}">${rows.map(rc=>
+        `<option value="${esc(rc.productId)}">${esc(res(rc.productId)?.name||rc.productId)}</option>`).join("")}</optgroup>`);
     if(state.recipes.some(r=>r.productId===selected))$("craftRecipe").value=selected;
     const rc=recipe($("craftRecipe").value); const qty=Math.max(1,parseInt($("craftQty").value||1,10));
     if(!rc){
@@ -3078,11 +3106,12 @@ $('navigationSave').addEventListener('click',async()=>{
   }
   function renderRecipes(){
     const ingredients=ingredientResources();
-    $("recipeHead").innerHTML="<tr><th>Recette</th><th>Coût fabrication</th>"+ingredients.map(r=>`<th>${esc(resourceNameText(r.name))}</th>`).join("")+"<th>Action</th></tr>";
-    $("recipeBody").innerHTML=state.recipes.length?state.recipes.map(rc=>{
-      const cost=ingredients.reduce((total,r)=>total+num(rc.ingredients[r.id])*num(r.unitPrice),0);
-      return `<tr data-product="${esc(rc.productId)}" data-recipe="${esc(rc.dbId)}"><td><input class="recipe-name" value="${esc(res(rc.productId)?.name||rc.productId)}" aria-label="Nom de la recette"></td><td class="money recipe-cost"><strong>${money(cost)}</strong></td>${ingredients.map(r=>`<td><input type="number" min="0" step="1" data-ing="${esc(r.id)}" value="${num(rc.ingredients[r.id])}"></td>`).join("")}<td><button class="btn danger delete-recipe" type="button" data-product="${esc(rc.productId)}">Retirer</button></td></tr>`;
-    }).join(""):`<tr><td colspan="${ingredients.length+3}" class="empty">Aucune recette enregistrée.</td></tr>`;
+    $("recipeHead").innerHTML="<tr><th>Recette</th><th>Type</th><th>Coût fabrication</th>"+ingredients.map(r=>`<th>${esc(resourceNameText(r.name))}</th>`).join("")+"<th>Action</th></tr>";
+    $("recipeBody").innerHTML=state.recipes.length?groupedRecipes(state.recipes,rc=>rc.type,rc=>res(rc.productId)?.name||rc.productId,
+      (label,rows)=>groupHeading(label,ingredients.length+4)+rows.map(rc=>{
+        const cost=ingredients.reduce((total,r)=>total+num(rc.ingredients[r.id])*num(r.unitPrice),0);
+        return `<tr data-product="${esc(rc.productId)}" data-recipe="${esc(rc.dbId)}"><td><input class="recipe-name" value="${esc(res(rc.productId)?.name||rc.productId)}" aria-label="Nom de la recette"></td><td><select class="recipe-type-select" aria-label="Type de recette">${typeOptions(rc.type)}</select></td><td class="money recipe-cost"><strong>${money(cost)}</strong></td>${ingredients.map(r=>`<td><input type="number" min="0" step="1" data-ing="${esc(r.id)}" value="${num(rc.ingredients[r.id])}"></td>`).join("")}<td><button class="btn danger delete-recipe" type="button" data-product="${esc(rc.productId)}">Retirer</button></td></tr>`;
+      }).join("")):`<tr><td colspan="${ingredients.length+4}" class="empty">Aucune recette enregistrée.</td></tr>`;
   }
   function renderSuppliers(){
     const uniqueProducts=list=>[...new Set(list.map(s=>res(s.resourceId)?.name).filter(Boolean))]
@@ -3441,27 +3470,28 @@ $('navigationSave').addEventListener('click',async()=>{
       body.innerHTML='<tr><td colspan="4" class="pharmacy-empty">Aucune recette active.</td></tr>';
       return;
     }
-    body.innerHTML=pharmacyItems.map(item=>{
-      const productId=item.product_resource_id;
-      const qty=Math.max(0,num(item.pharmacy_quantity));
-      const price='<span class="pharmacy-price">'+money(item.pharmacy_price)+'</span>';
-      const currentCell=`<div class="pharmacy-qty-box">
-            <input class="pharmacy-current-qty" type="number" min="0" step="1" value="${qty}">
-            <button class="btn pharmacy-small-btn pharmacy-count" type="button" data-pharmacy-count-save>Valider</button>
-          </div>`;
+    body.innerHTML=groupedRecipes(pharmacyItems,item=>recipeType(item.recipe_type),item=>item.product_name,
+      (label,rows)=>groupHeading(label,4)+rows.map(item=>{
+        const productId=item.product_resource_id;
+        const qty=Math.max(0,num(item.pharmacy_quantity));
+        const price='<span class="pharmacy-price">'+money(item.pharmacy_price)+'</span>';
+        const currentCell=`<div class="pharmacy-qty-box">
+              <input class="pharmacy-current-qty" type="number" min="0" step="1" value="${qty}">
+              <button class="btn pharmacy-small-btn pharmacy-count" type="button" data-pharmacy-count-save>Valider</button>
+            </div>`;
 
-      return `<tr data-pharmacy-product="${esc(productId)}">
-        <td class="pharmacy-remedy">${esc(item.product_name||"Recette")}</td>
-        <td>${price}</td>
-        <td>
-          <div class="pharmacy-qty-box">
-            <input class="pharmacy-base-qty" type="number" min="0" step="1" value="${qty}">
-            <button class="btn pharmacy-small-btn pharmacy-restock" type="button" data-pharmacy-stock-save>Enregistrer</button>
-          </div>
-        </td>
-        <td>${currentCell}</td>
-      </tr>`;
-    }).join("");
+        return `<tr data-pharmacy-product="${esc(productId)}">
+          <td class="pharmacy-remedy">${esc(item.product_name||"Recette")}</td>
+          <td>${price}</td>
+          <td>
+            <div class="pharmacy-qty-box">
+              <input class="pharmacy-base-qty" type="number" min="0" step="1" value="${qty}">
+              <button class="btn pharmacy-small-btn pharmacy-restock" type="button" data-pharmacy-stock-save>Enregistrer</button>
+            </div>
+          </td>
+          <td>${currentCell}</td>
+        </tr>`;
+      }).join(""));
 
   }
 
@@ -3821,7 +3851,7 @@ $('navigationSave').addEventListener('click',async()=>{
     try{
       setSync("Enregistrement…","busy");
       const jobs=[];
-      document.querySelectorAll("#inventoryBody tr").forEach(tr=>{
+      document.querySelectorAll("#inventoryBody tr[data-id]").forEach(tr=>{
         jobs.push(db.from("resources").update({stock:Math.max(0,num(tr.querySelector(".inv-stock").value)),unit_price:Math.max(0,num(tr.querySelector(".inv-price").value))}).eq("id",tr.dataset.id));
       });
       const results=await Promise.all(jobs); const bad=results.find(x=>x.error); if(bad)throw bad.error;
@@ -3924,17 +3954,20 @@ $('navigationSave').addEventListener('click',async()=>{
   });
 
   $("craftRecipe").addEventListener("change",renderCraft);$("craftQty").addEventListener("input",renderCraft);
-  $("resetCraft").addEventListener("click",()=>{if(state.recipes[0])$("craftRecipe").value=state.recipes[0].productId;$("craftQty").value=1;renderCraft();toast("Zone de fabrication réinitialisée.");});
+  $("resetCraft").addEventListener("click",()=>{if($("craftRecipe").options.length)$("craftRecipe").selectedIndex=0;$("craftQty").value=1;renderCraft();toast("Zone de fabrication réinitialisée.");});
   $("craftButton").addEventListener("click",async()=>{
     const rc=recipe($("craftRecipe").value),qty=Math.max(1,parseInt($("craftQty").value||1,10));if(!rc)return;
     try{const {error}=await db.rpc("craft_recipe",{p_recipe_id:rc.dbId,p_quantity:qty});if(error)throw error;await loadLocalState(false,true);renderCraft();toast(`${qty} ${res(rc.productId)?.name||"produit"} fabriqué(s).`);}catch(err){dbError(err);}
   });
+  $("newRecipeType").innerHTML='<option value="">Choisir un type…</option>'+typeOptions();
   $("addNewRecipe").addEventListener("click",async()=>{
     if(!isAdmin){toast("Action réservée à l’administrateur.");return;}
     const name=resourceNameText($("newRecipeName").value),price=Math.max(0,num($("newRecipePrice").value));
     const nonPharmacy=$("newRecipeNonPharmacy")?.checked===true;
     const quickStock=$("newRecipeQuickStock")?.checked===true;
     if(!name){toast("Indique le nom de la nouvelle recette.");return;}
+    const type=$("newRecipeType").value;
+    if(!Object.hasOwn(recipeTypes,type)){$("newRecipeType").reportValidity();return;}
     try{
       let product=state.resources.find(r=>r.name.trim().toLowerCase()===name.toLowerCase());
       if(product&&recipe(product.id)){toast("Une recette portant ce nom existe déjà.");return;}
@@ -3959,19 +3992,20 @@ $('navigationSave').addEventListener('click',async()=>{
       if(oldRecipe){
         if(oldRecipe.active===true){toast("Une recette portant ce nom existe déjà.");return;}
         const {error}=await db.from("recipes")
-          .update({name:recipeDbName,active:true,output_quantity:1})
+          .update({name:recipeDbName,active:true,output_quantity:1,recipe_type:type})
           .eq("id",oldRecipe.id);
         if(error)throw error;
         const reset=await db.rpc("reset_fabrication_plan",{p_recipe_id:oldRecipe.id});
         if(reset.error)throw reset.error;
         reactivated=true;
       }else{
-        const {error}=await db.from("recipes").insert({name:recipeDbName,product_resource_id:product.id,output_quantity:1,active:true});
+        const {error}=await db.from("recipes").insert({name:recipeDbName,product_resource_id:product.id,output_quantity:1,active:true,recipe_type:type});
         if(error)throw error;
       }
 
       $("newRecipeName").value="";
       $("newRecipePrice").value="0";
+      $("newRecipeType").value="";
       if($("newRecipeNonPharmacy"))$("newRecipeNonPharmacy").checked=false;
       if($("newRecipeQuickStock"))$("newRecipeQuickStock").checked=false;
       await loadLocalState();
@@ -4073,18 +4107,23 @@ $('navigationSave').addEventListener('click',async()=>{
         });
 
         const nameChanged=name!==currentName;
+        const type=recipeType(tr.querySelector(".recipe-type-select").value);
+        const typeChanged=type!==rc.type;
         const ingredientsChanged=Object.keys(nextIngredients).some(id=>
           num(nextIngredients[id])!==num(rc.ingredients?.[id])
         );
 
-        if(!nameChanged && !ingredientsChanged)continue;
+        if(!nameChanged && !typeChanged && !ingredientsChanged)continue;
 
         let q;
         if(nameChanged){
           q=await db.from("resources").update({name}).eq("id",rc.productId);
           if(q.error)throw q.error;
-          const recipeDbName=(rc.pharmacySellable===false?"__NON_PHARMACY__:":"")+(rc.quickStock===false?"__NO_QUICK_STOCK__:":"")+name;
-          q=await db.from("recipes").update({name:recipeDbName}).eq("id",rc.dbId);
+        }
+        if(nameChanged || typeChanged){
+          const payload={recipe_type:type};
+          if(nameChanged)payload.name=(rc.pharmacySellable===false?"__NON_PHARMACY__:":"")+(rc.quickStock===false?"__NO_QUICK_STOCK__:":"")+name;
+          q=await db.from("recipes").update(payload).eq("id",rc.dbId);
           if(q.error)throw q.error;
         }
 
@@ -4103,7 +4142,7 @@ $('navigationSave').addEventListener('click',async()=>{
       }
       await loadLocalState();
       toast(changedCount
-        ? "Recettes enregistrées. Les anciens besoins des recettes modifiées ont été remis à zéro."
+        ? "Recettes enregistrées."
         : "Aucune modification à enregistrer.");
     }catch(err){dbError(err);setSync("Erreur","bad");}
   });
