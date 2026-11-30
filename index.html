@@ -1664,6 +1664,7 @@ tr.recipe-group-heading > th{text-align:left;background:#4f251c;color:#f8e8c9;fo
 <style>
 body.locked {overflow:hidden}
 #dashboardFinances[hidden], body:not(.is-admin) #dashboardFinances {display:none!important}
+#supplierEditActions[hidden], body:not(.is-admin) #supplierEditActions {display:none!important}
 body.locked .app, .app[hidden], .bastille-gate[hidden], .bastille-gate [hidden] {display:none!important}
 .bastille-gate {
   position:fixed;
@@ -2259,16 +2260,15 @@ body.locked .app, .app[hidden], .bastille-gate[hidden], .bastille-gate [hidden] 
 
     <section id="suppliers" class="view">
       <div class="card">
-        <h3 class="section-title">Fournisseurs d'ingrédients</h3>
+        <h3 class="section-title">Fournisseurs du saloon</h3>
         <div class="card-body">
           <div class="table-wrap">
             <table class="suppliers-grouped-table">
-              <thead><tr><th>Ingrédient</th><th>Prix unité ($)</th><th>Nom du fournisseur</th><th>Télégramme</th></tr></thead>
+              <thead><tr><th>Produit</th><th>Prix unité ($)</th><th>Nom du fournisseur</th><th>Télégramme</th></tr></thead>
               <tbody id="suppliersBody"></tbody>
             </table>
           </div>
-          <div class="form-actions"><button class="btn" id="saveSuppliers">Enregistrer les fournisseurs</button><button class="btn secondary" type="button" id="addSupplierPlace">＋ Ajouter un lieu de fournisseurs</button></div>
-          <p class="hint">Les fournisseurs sont regroupés par lieu. Les prix, les noms et les télégrammes restent modifiables directement dans ce tableau.</p>
+          <div class="form-actions" id="supplierEditActions" hidden><button class="btn" id="saveSuppliers">Enregistrer les fournisseurs</button><button class="btn secondary" type="button" id="addSupplierPlace">＋ Ajouter un lieu de fournisseurs</button></div>
         </div>
       </div>
     </section>
@@ -3177,6 +3177,7 @@ $('navigationSave').addEventListener('click',async()=>{
       }).join("")):`<tr><td colspan="${ingredients.length+5}" class="empty">Aucune recette enregistrée.</td></tr>`;
   }
   function renderSuppliers(){
+    const readOnly=isAdmin?"":" readonly";
     const uniqueProducts=list=>[...new Set(list.map(s=>res(s.resourceId)?.name).filter(Boolean))]
       .sort((a,b)=>a.localeCompare(b,"fr-FR",{sensitivity:"base"}));
     const savedPlaces=supplierPlaceNames();
@@ -3213,9 +3214,9 @@ $('navigationSave').addEventListener('click',async()=>{
         const rowPlace=savedPlace;
         return `<tr data-id="${esc(s.dbId)}" data-db-id="${esc(s.dbId)}" data-resource-id="${esc(s.resourceId)}" data-place="${esc(rowPlace)}">
           <td class="resource-name"><div class="supplier-ingredient-cell"><span>${esc(r?.name||s.resourceId)}</span>${isAdmin?`<button class="btn danger supplier-delete-ingredient" type="button" data-id="${esc(s.dbId)}" data-resource-id="${esc(s.resourceId)}" data-place="${esc(rowPlace)}" data-name="${esc(r?.name||s.resourceId)}" aria-label="Supprimer ${esc(r?.name||s.resourceId)} de ce lieu" title="Supprimer cet ingrédient du lieu">×</button>`:""}</div></td>
-          <td><div class="currency-input"><input class="sup-price" type="number" min="0" step="0.01" value="${num(s.unitPrice).toFixed(2)}"></div></td>
-          <td><input class="sup-name" value="${esc(s.name)}"></td>
-          <td><div class="telegram-cell"><input class="sup-telegram" value="${esc(s.telegram)}" placeholder="Ex. RH6536"><button class="btn ghost copy-telegram-btn" type="button" title="Copier le télégramme" aria-label="Copier le télégramme">⧉</button></div></td>
+          <td><div class="currency-input"><input class="sup-price"${readOnly} type="number" min="0" step="0.01" value="${num(s.unitPrice).toFixed(2)}"></div></td>
+          <td><input class="sup-name"${readOnly} value="${esc(s.name)}"></td>
+          <td><div class="telegram-cell"><input class="sup-telegram"${readOnly} value="${esc(s.telegram)}" placeholder="Ex. RH6536"><button class="btn ghost copy-telegram-btn" type="button" title="Copier le télégramme" aria-label="Copier le télégramme">⧉</button></div></td>
         </tr>`;
       }).join("");
       return header+rows;
@@ -4261,6 +4262,7 @@ $('navigationSave').addEventListener('click',async()=>{
     drafts.forEach(d=>{const row=rows.get(d.id);if(row)[".sup-price",".sup-name",".sup-telegram"].forEach((sel,i)=>row.querySelector(sel).value=d.values[i]);});
   }
   function openSupplierAdd(place){
+    if(!isAdmin)return;
     const isNew=place==null;
     const dialog=$("supplierAddDialog");
     dialog.dataset.mode=isNew?"place":"ingredient";
@@ -4338,6 +4340,7 @@ $('navigationSave').addEventListener('click',async()=>{
   });
   $("supplierAddForm").addEventListener("submit",async e=>{
     e.preventDefault();
+    if(!isAdmin)return;
     const dialog=$("supplierAddDialog");
     if(dialog.dataset.saving==="1")return;
     const isNew=dialog.dataset.mode==="place";
@@ -4392,6 +4395,7 @@ $('navigationSave').addEventListener('click',async()=>{
   });
 
   $("saveSuppliers").addEventListener("click",async()=>{
+    if(!isAdmin)return;
     try{
       for(const tr of document.querySelectorAll("#suppliersBody tr[data-id]")){
         const resourceId=tr.dataset.resourceId,supplierId=tr.dataset.dbId,price=Math.max(0,num(tr.querySelector(".sup-price").value)),name=tr.querySelector(".sup-name").value.trim(),telegram=tr.querySelector(".sup-telegram").value.trim().toUpperCase();
@@ -4526,7 +4530,12 @@ $('navigationSave').addEventListener('click',async()=>{
     isAdmin = account.admin(profile);
     localAuthorId = profile?.id ?? null;
     document.body.classList.toggle("is-admin",isAdmin);
-    if(!isAdmin)renderDashboardFinances();
+    $("supplierEditActions").hidden=!isAdmin;
+    if(!isAdmin){
+      renderDashboardFinances();
+      renderSuppliers();
+      if($("supplierAddDialog").open)$("supplierAddDialog").close();
+    }
     document.body.classList.toggle("locked",!unlocked);
     app.hidden = !unlocked;
     app.inert = !unlocked;

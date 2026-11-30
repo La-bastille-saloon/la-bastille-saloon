@@ -164,3 +164,5 @@ Conséquences :
 - Les alcools finis de la Distillerie sont des produits de revente. Ils restent dans les fournisseurs, l’inventaire et les ventes. L’Alcool pur reste un ingrédient. La vente au comptoir demande un tarif renseigné.
 
 - Les cinq cartes financières du tableau de bord sont affichées pour le Patron et les Co-patrons uniquement.
+
+- Recettes est réservée à la direction. Fournisseurs est consultable par tous les membres autorisés, avec modification réservée au Patron et aux Co-patrons.
