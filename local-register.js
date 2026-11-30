@@ -7,6 +7,17 @@ window.bastilleRecipeTypes = Object.freeze({
   boisson_chaude:"Boissons chaudes", alcool:"Alcools", tabac:"Tabac", autre:"Autres"
 });
 
+window.bastilleIngredientCost = function ingredientCost(id, ingredientsOf, priceOf, path = new Set()) {
+  const ingredients = ingredientsOf(id);
+  if (!ingredients) return priceOf(id);
+  if (path.has(id)) return 0;
+  path.add(id);
+  const cost = ingredients.reduce((sum, [part, quantity]) =>
+    sum + quantity * ingredientCost(part, ingredientsOf, priceOf, path), 0);
+  path.delete(id);
+  return cost / window.bastilleBatchSize;
+};
+
 window.openLocalRegister = function (remote) {
   const key = "la-bastille-register-v1";
   const schema = {
@@ -144,8 +155,11 @@ window.openLocalRegister = function (remote) {
   };
   const ingredientsFor = (tables, recipeId) =>
     tables.recipe_ingredients.filter(row=>row.recipe_id===recipeId);
-  const batchCost = (tables, ingredients) => ingredients.reduce((total, row) =>
-    total + row.quantity*(find(tables.resources,row.ingredient_resource_id)?.unit_price??0),0);
+  const recipeForProduct = (tables, id) => tables.recipes.find(row=>row.product_resource_id===id && row.active);
+  const ingredientCost = (tables, id) => window.bastilleIngredientCost(id, productId => {
+    const preparation = recipeForProduct(tables,productId);
+    return preparation && ingredientsFor(tables,preparation.id).map(row=>[row.ingredient_resource_id,row.quantity]);
+  }, productId => find(tables.resources,productId)?.unit_price??0);
 
   function movement(t,{p_resource_id:id=null,p_quantity_delta:quantity=0,p_unit_price:price=null,p_cash_delta:cash=0,p_movement_type:type,p_note:note=null,p_effective_date:date=now().slice(0,10)}, adjustStock=true) {
     const resource=find(t.resources,id);
@@ -155,8 +169,8 @@ window.openLocalRegister = function (remote) {
     const before=resource?.stock;
     if (trackStock) resource.stock+=quantity;
     const recipe=["VENTE","PHARMACIE_VENTE","RETRAIT_STOCK"].includes(type)
-      ? t.recipes.find(row=>row.product_resource_id===id && row.active) : null;
-    const productionUnitCost=recipe ? batchCost(t,ingredientsFor(t,recipe.id))/window.bastilleBatchSize : null;
+      ? recipeForProduct(t,id) : null;
+    const productionUnitCost=recipe ? ingredientCost(t,id) : null;
     const cabinet=t.cabinet_state[0];
     cabinet.cash_balance=Math.round((cabinet.cash_balance+cash)*100)/100;
     t.movements.push({id:uid(),resource_id:id,quantity_delta:quantity,unit_price:price,cash_delta:cash,movement_type:type,note,effective_date:date,created_at:now(),cash_balance_after:cabinet.cash_balance,actor_name:actor(t),production_unit_cost:productionUnitCost,details:trackStock?{stock_before:before,stock_after:resource.stock}:null});
@@ -224,19 +238,54 @@ window.openLocalRegister = function (remote) {
       t.suppliers.filter(row=>row.resource_id===resource.id).forEach(row=>row.active=false);
       return true;
     },
+    save_recipe_ingredients(t,{p_recipe_id:id,p_ingredients:entries}) {
+      const recipe=find(t.recipes,id);
+      if (!recipe?.active || !Array.isArray(entries)) throw new Error("Recette introuvable.");
+      const ids=new Set();
+      const rows=entries.map(row=>{
+        const resource=find(t.resources,row.ingredient_resource_id);
+        if (!resource?.active || !Number.isFinite(row.quantity) || row.quantity<=0 || ids.has(resource.id)) {
+          throw new Error("Ingrédient ou quantité invalide.");
+        }
+        ids.add(resource.id);
+        return {recipe_id:id,ingredient_resource_id:resource.id,quantity:row.quantity};
+      });
+      const path=new Set();
+      const verified=new Set();
+      function check(productId) {
+        if (path.has(productId)) throw new Error("Une recette ne peut pas dépendre d’elle-même, même via une autre préparation.");
+        const preparation=recipeForProduct(t,productId);
+        if (!preparation || verified.has(productId)) return;
+        path.add(productId);
+        const ingredients=preparation.id===id ? rows : ingredientsFor(t,preparation.id);
+        ingredients.forEach(row=>check(row.ingredient_resource_id));
+        path.delete(productId);
+        verified.add(productId);
+      }
+      check(recipe.product_resource_id);
+      t.recipe_ingredients=t.recipe_ingredients.filter(row=>row.recipe_id!==id).concat(rows);
+      return mutations.reset_fabrication_plan(t,{p_recipe_id:id});
+    },
+    archive_recipe(t,{p_recipe_id:id}) {
+      const recipe=find(t.recipes,id);
+      if (!recipe?.active) throw new Error("Recette introuvable.");
+      mutations.remove_ingredient(t,{p_resource_id:recipe.product_resource_id});
+      recipe.active=false;
+      return mutations.reset_fabrication_plan(t,{p_recipe_id:id});
+    },
     craft_recipe(t,p) {
       const recipe=find(t.recipes,p.p_recipe_id);
       if (!recipe?.active || !Number.isSafeInteger(p.p_quantity) || p.p_quantity<1) throw new Error("Indique un nombre entier de fournées.");
       const ingredients=ingredientsFor(t,recipe.id);
       const size=window.bastilleBatchSize;
-      const cost=batchCost(t,ingredients);
+      const cost=ingredientCost(t,recipe.product_resource_id);
       const product=find(t.resources,recipe.product_resource_id);
       const note=product?.name||recipe.name;
       for (const ingredient of ingredients) {
-        const price=find(t.resources,ingredient.ingredient_resource_id)?.unit_price??0;
+        const price=ingredientCost(t,ingredient.ingredient_resource_id);
         movement(t,{p_resource_id:ingredient.ingredient_resource_id,p_quantity_delta:-ingredient.quantity*p.p_quantity,p_unit_price:price,p_movement_type:"CONSOMMATION_FAB",p_note:note});
       }
-      movement(t,{p_resource_id:recipe.product_resource_id,p_quantity_delta:p.p_quantity*size,p_unit_price:cost/size,p_movement_type:"FABRICATION",p_note:note});
+      movement(t,{p_resource_id:recipe.product_resource_id,p_quantity_delta:p.p_quantity*size,p_unit_price:cost,p_movement_type:"FABRICATION",p_note:note});
       const plan=t.fabrication_plans.find(row=>row.recipe_id===recipe.id);
       if (plan) plan.quantity=Math.max(0,plan.quantity-p.p_quantity);
       return true;
@@ -245,8 +294,9 @@ window.openLocalRegister = function (remote) {
       const recipe=find(t.recipes,p.p_recipe_id);
       if (!recipe?.active || !Number.isSafeInteger(p.p_quantity) || p.p_quantity<1) throw new Error("Indique un nombre entier de fournées.");
       let added=0;
-      for (const row of t.recipe_ingredients.filter(item=>item.recipe_id===recipe.id)) {
+      for (const row of ingredientsFor(t,recipe.id)) {
         const id=row.ingredient_resource_id;
+        if (recipeForProduct(t,id)) continue;
         const pending=t.orders.filter(item=>item.resource_id===id && item.status!=="livre").reduce((sum,item)=>sum+item.quantity,0);
         const quantity=row.quantity*p.p_quantity-(find(t.resources,id)?.stock??0)-pending;
         if (quantity<=0) continue;

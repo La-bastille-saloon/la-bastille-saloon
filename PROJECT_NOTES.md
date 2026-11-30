@@ -158,3 +158,5 @@ Conséquences :
 - Les recettes ont un type modifiable. « Boissons chaudes » se trouve entre « Boissons » et « Alcools ». Elles sont regroupées dans Recettes, Préparation, Inventaire, Comptoir, Entrées / sorties et le tableau des prix. Les recettes et sauvegardes antérieures sans type sont rangées dans Autres.
 
 - Fabrication par fournées de 2 unités. Les ingrédients sont saisis par fournée. Le registre déduit cette quantité une fois par fournée, ajoute 2 produits et calcule le coût unitaire en divisant le coût de fabrication par 2. Les nouvelles ventes et les nouveaux retraits enregistrent leur coût unitaire.
+
+- Une préparation peut entrer dans une autre recette via « Préparations utilisées ». La fabrication déduit les unités préparées du stock et valorise leur coût par unité. Les dépendances circulaires et le retrait d’une préparation utilisée sont bloqués.

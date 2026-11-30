@@ -1654,6 +1654,10 @@ body{background:#030609 var(--rh-wood) center/650px repeat!important;color:#f2ef
 <style id="resource-names-uppercase">
 #newRecipeName,#newIngredientName,#supplierNewResourceName,.recipe-name{text-transform:uppercase}
 .recipe-type-select{min-width:8rem}
+.recipe-preparations{min-width:13rem}
+.recipe-preparation-line{display:flex;align-items:center;justify-content:space-between;gap:.5rem;margin-bottom:.4rem}
+.recipe-preparation-line input{width:4rem;flex:0 0 4rem}
+.recipe-preparation-picker{width:100%}
 tr.recipe-group-heading > th{text-align:left;background:#4f251c;color:#f8e8c9;font-weight:700}
 </style>
 <link rel="stylesheet" href="bastille-theme.css?v=connexion-20261130">
@@ -2236,7 +2240,7 @@ body.locked .app, .app[hidden], .bastille-gate[hidden], .bastille-gate [hidden] 
       </div>
 
       <div class="card" style="margin-top:18px">
-        <h3 class="section-title">Recettes du saloon <small>types, noms et quantités modifiables</small></h3>
+        <h3 class="section-title">Recettes du saloon <small>types, ingrédients et préparations modifiables</small></h3>
         <div class="card-body">
           <div class="table-wrap">
             <table class="recipe-matrix">
@@ -2247,7 +2251,7 @@ body.locked .app, .app[hidden], .bastille-gate[hidden], .bastille-gate [hidden] 
           <div class="form-actions">
             <button class="btn" id="saveRecipes">Enregistrer les recettes</button>
           </div>
-          <p class="hint">Le coût de la fournée est la somme des ingrédients utilisés. Le coût d’une unité est la moitié de ce montant. Tant que les prix fournisseurs ne sont pas renseignés, le coût peut donc rester à 0,00 $. 0 signifie que l’ingrédient n’entre pas dans la recette. Le bouton « Retirer » enlève la recette de fabrication ainsi que le produit de l’inventaire.</p>
+          <p class="hint">Pour utiliser une autre recette comme ingrédient, choisis-la dans « Préparations utilisées ». Mets sa quantité à 0 pour la retirer. Le coût de la fournée est la somme des ingrédients et des préparations utilisés. Le coût d’une unité est la moitié de ce montant. Tant que les prix fournisseurs ne sont pas renseignés, le coût peut donc rester à 0,00 $. 0 signifie que l’ingrédient n’entre pas dans la recette. Le bouton « Retirer » enlève la recette de fabrication ainsi que le produit de l’inventaire.</p>
         </div>
       </div>
     </section>
@@ -2406,7 +2410,7 @@ body.locked .app, .app[hidden], .bastille-gate[hidden], .bastille-gate [hidden] 
 
 <script src="https://cdn.jsdelivr.net/npm/@supabase/supabase-js@2.119.2"></script>
 <script src="bastille-auth.js?v=1"></script>
-<script src="local-register.js?v=boissons-chaudes"></script>
+<script src="local-register.js?v=preparations"></script>
 <script>
 (async function(){
   if (!window.supabase) {
@@ -3000,12 +3004,12 @@ $('navigationSave').addEventListener('click',async()=>{
     $("mvTotal").closest(".field").querySelector("label").textContent="Total";
     syncMovementPrice();
   }
-  function recipeBatchCost(rc){
-    return Object.entries(rc?.ingredients||{}).reduce((total,[ingredientId,quantity])=>{
-      return total + num(quantity)*num(res(ingredientId)?.unitPrice);
-    },0);
-  }
-  const recipeUnitCost=productId=>recipeBatchCost(recipe(productId))/batchSize;
+  const ingredientUnitCost=id=>window.bastilleIngredientCost(id,productId=>{
+    const preparation=recipe(productId);
+    return preparation && Object.entries(preparation.ingredients);
+  },productId=>num(res(productId)?.unitPrice));
+  const recipeBatchCost=rc=>rc ? ingredientUnitCost(rc.productId)*batchSize : 0;
+  const recipeUnitCost=productId=>recipe(productId) ? ingredientUnitCost(productId) : 0;
   function syncMovementPrice(){
     const type=$("mvType").value;
     const withdrawal=type==="RETRAIT_STOCK";
@@ -3077,10 +3081,16 @@ $('navigationSave').addEventListener('click',async()=>{
       const ratio=Math.min(100,(have/STOCK_BAR_MAX)*100);
       if(stockMissing>0)allOk=false;
 
-      const availability=`${have} en stock · ${ordered} en commande · ${missing} à commander`;
+      const preparation=recipe(id);
+      const availability=preparation ? `${have} en stock · ${stockMissing} à préparer`
+        : `${have} en stock · ${ordered} en commande · ${missing} à commander`;
 
       let orderCell=`<strong>${missing}</strong>`;
-      if(missing>0){
+      if(preparation){
+        orderCell=stockMissing>0
+          ? `<button class="btn secondary" type="button" data-prepare-product="${esc(id)}">Voir la préparation</button>`
+          : "Prêt en stock";
+      }else if(missing>0){
         const suppliers=suppliersForResource(id);
         if(!suppliers.length){
           orderCell+=`<div class="craft-order-provider bad">Aucun fournisseur renseigné</div>`;
@@ -3095,11 +3105,11 @@ $('navigationSave').addEventListener('click',async()=>{
         }
       }
 
-      return `<tr><td class="resource-name">${esc(r?.name||id)}</td><td>${num(per)}</td><td><strong>${need}</strong></td><td>${have}</td><td><div class="progress"><span class="${stockMissing>0?"short":""}" style="width:${ratio}%"></span></div><div class="hint">${esc(availability)} · ${have}/${STOCK_BAR_MAX}</div></td><td class="craft-order-cell ${missing>0?"bad":"good"}">${orderCell}</td></tr>`;
+      return `<tr><td class="resource-name">${esc(r?.name||id)}</td><td>${num(per)}</td><td><strong>${need}</strong></td><td>${have}</td><td><div class="progress"><span class="${stockMissing>0?"short":""}" style="width:${ratio}%"></span></div><div class="hint">${esc(availability)} · ${have}/${STOCK_BAR_MAX}</div></td><td class="craft-order-cell ${(preparation?stockMissing:missing)>0?"bad":"good"}">${orderCell}</td></tr>`;
     }).join("");
     $("craftDescription").innerHTML=`<strong>${qty} fournée(s) = ${qty*batchSize} unité(s)</strong> · ${esc(product?.name||rc.productId)}. Les besoins cumulent cette préparation et les autres préparations déjà prévues qui utilisent les mêmes ingrédients. Le stock et les commandes « À commander » et « En cours » sont déduits.`;
     $("craftButton").disabled=!qty||!allOk||!rows.length;
-    $("orderCraftButton").disabled=!qty||!rows.length;
+    $("orderCraftButton").disabled=!qty||!rows.some(([id])=>!recipe(id));
   }
   function fillRemoveIngredientSelect(){
     const select=$("removeIngredientSelect");
@@ -3113,14 +3123,38 @@ $('navigationSave').addEventListener('click',async()=>{
   const recipeCostMarkup = cost =>
     `<strong>${money(cost)} / fournée</strong><div class="hint">${money(cost/batchSize)} / unité</div>`;
 
+  const preparationLine = (id, quantity) => {
+    const name=esc(res(id)?.name||id);
+    return `<label class="recipe-preparation-line"><span>${name}</span><input type="number" min="0" step="1" data-ing="${esc(id)}" value="${quantity}" aria-label="Quantité de ${name} par fournée"></label>`;
+  };
+
+  function preparationOptions(productId, selectedIds){
+    return '<option value="">Ajouter une préparation…</option>'+
+      state.recipes.filter(candidate=>candidate.productId!==productId && !selectedIds.has(candidate.productId))
+        .map(candidate=>`<option value="${esc(candidate.productId)}">${esc(res(candidate.productId)?.name||candidate.productId)}</option>`).join("");
+  }
+
   function renderRecipes(){
     const ingredients=ingredientResources();
-    $("recipeHead").innerHTML="<tr><th>Recette</th><th>Type</th><th>Coût de fabrication</th>"+ingredients.map(r=>`<th>${esc(resourceNameText(r.name))}</th>`).join("")+"<th>Action</th></tr>";
+    const rawIds=new Set(ingredients.map(item=>item.id));
+    $("recipeHead").innerHTML="<tr><th>Recette</th><th>Type</th><th>Coût de fabrication</th><th>Préparations utilisées</th>"+ingredients.map(r=>`<th>${esc(resourceNameText(r.name))}</th>`).join("")+"<th>Action</th></tr>";
     $("recipeBody").innerHTML=state.recipes.length?groupedRecipes(state.recipes,rc=>rc.type,rc=>res(rc.productId)?.name||rc.productId,
-      (label,rows)=>groupHeading(label,ingredients.length+4)+rows.map(rc=>{
+      (label,rows)=>groupHeading(label,ingredients.length+5)+rows.map(rc=>{
         const cost=recipeBatchCost(rc);
-        return `<tr data-product="${esc(rc.productId)}" data-recipe="${esc(rc.dbId)}"><td><input class="recipe-name" value="${esc(res(rc.productId)?.name||rc.productId)}" aria-label="Nom de la recette"></td><td><select class="recipe-type-select" aria-label="Type de recette">${typeOptions(rc.type)}</select></td><td class="money recipe-cost">${recipeCostMarkup(cost)}</td>${ingredients.map(r=>`<td><input type="number" min="0" step="1" data-ing="${esc(r.id)}" value="${num(rc.ingredients[r.id])}"></td>`).join("")}<td><button class="btn danger delete-recipe" type="button" data-product="${esc(rc.productId)}">Retirer</button></td></tr>`;
-      }).join("")):`<tr><td colspan="${ingredients.length+4}" class="empty">Aucune recette enregistrée.</td></tr>`;
+        const used=Object.entries(rc.ingredients).filter(([id,quantity])=>!rawIds.has(id)&&quantity>0);
+        const options=preparationOptions(rc.productId,new Set(used.map(([id])=>id)));
+        return `<tr data-product="${esc(rc.productId)}" data-recipe="${esc(rc.dbId)}">
+          <td><input class="recipe-name" value="${esc(res(rc.productId)?.name||rc.productId)}" aria-label="Nom de la recette"></td>
+          <td><select class="recipe-type-select" aria-label="Type de recette">${typeOptions(rc.type)}</select></td>
+          <td class="money recipe-cost">${recipeCostMarkup(cost)}</td>
+          <td class="recipe-preparations">
+            <div class="recipe-preparation-list">${used.map(([id,quantity])=>preparationLine(id,quantity)).join("")}</div>
+            <select class="recipe-preparation-picker" aria-label="Ajouter une préparation">${options}</select>
+          </td>
+          ${ingredients.map(r=>`<td><input type="number" min="0" step="1" data-ing="${esc(r.id)}" value="${num(rc.ingredients[r.id])}"></td>`).join("")}
+          <td><button class="btn danger delete-recipe" type="button" data-product="${esc(rc.productId)}">Retirer</button></td>
+        </tr>`;
+      }).join("")):`<tr><td colspan="${ingredients.length+5}" class="empty">Aucune recette enregistrée.</td></tr>`;
   }
   function renderSuppliers(){
     const uniqueProducts=list=>[...new Set(list.map(s=>res(s.resourceId)?.name).filter(Boolean))]
@@ -3903,7 +3937,7 @@ $('navigationSave').addEventListener('click',async()=>{
 
     const supplierChoices={};
     for(const [resourceId,per] of Object.entries(rc.ingredients)){
-      if(num(per)<=0)continue;
+      if(num(per)<=0||recipe(resourceId))continue;
       const totalPlanned=projectedIngredientNeed(resourceId,rc.dbId,qty);
       const missing=Math.max(0,totalPlanned-num(res(resourceId)?.stock)-outstandingOrderQty(resourceId));
       if(missing<=0)continue;
@@ -3944,7 +3978,7 @@ $('navigationSave').addEventListener('click',async()=>{
       const added=num(data);
       toast(added>0
         ? `Commande lancée · ${added} unité(s) ajoutée(s) aux commandes.`
-        : "Besoin enregistré · le stock et les commandes existantes couvrent déjà cette fabrication.");
+        : "Les ingrédients à acheter sont couverts par le stock et les commandes en cours.");
     }catch(err){
       dbError(err,"Impossible de calculer les besoins cumulés.");
       renderCraft();
@@ -3953,6 +3987,13 @@ $('navigationSave').addEventListener('click',async()=>{
     }
   });
 
+  $("craftBody").addEventListener("click",event=>{
+    const button=event.target.closest("[data-prepare-product]");
+    if(!button)return;
+    $("craftRecipe").value=button.dataset.prepareProduct;
+    $("craftQty").value=1;
+    renderCraft();
+  });
   $("craftBody").addEventListener("change",e=>{
     const select=e.target.closest(".craft-order-supplier");
     if(!select)return;
@@ -4065,6 +4106,19 @@ $('navigationSave').addEventListener('click',async()=>{
     }catch(err){dbError(err);}
   });
 
+  $("recipeBody").addEventListener("change",event=>{
+    const select=event.target.closest(".recipe-preparation-picker");
+    if(!select?.value)return;
+    const tr=select.closest("tr[data-product]");
+    const list=tr.querySelector(".recipe-preparation-list");
+    list.insertAdjacentHTML("beforeend",preparationLine(select.value,1));
+    const inputs=[...list.querySelectorAll("input[data-ing]")];
+    select.innerHTML=preparationOptions(tr.dataset.product,new Set(inputs.map(input=>input.dataset.ing)));
+    const field=inputs.at(-1);
+    field.focus();
+    field.dispatchEvent(new Event("input",{bubbles:true}));
+  });
+
   $("recipeBody").addEventListener("input",e=>{
     const inp=e.target.closest("input[data-ing]");
     if(!inp)return;
@@ -4072,8 +4126,7 @@ $('navigationSave').addEventListener('click',async()=>{
     if(!tr)return;
     let cost=0;
     tr.querySelectorAll("input[data-ing]").forEach(field=>{
-      const ingredient=res(field.dataset.ing);
-      cost+=Math.max(0,num(field.value))*num(ingredient?.unitPrice);
+      cost+=Math.max(0,num(field.value))*ingredientUnitCost(field.dataset.ing);
     });
     const cell=tr.querySelector(".recipe-cost");
     if(cell)cell.innerHTML=recipeCostMarkup(cost);
@@ -4083,10 +4136,8 @@ $('navigationSave').addEventListener('click',async()=>{
     if(!isAdmin){toast("Action réservée à l’administrateur.");return;}
     const btn=e.target.closest(".delete-recipe");if(!btn)return;const rc=recipe(btn.dataset.product);if(!rc)return;const product=res(rc.productId);if(!confirm(`Retirer la recette « ${product?.name||""} » de la fabrication et de l'inventaire ?`))return;
     try{
-      let q=await db.from("recipes").update({active:false}).eq("id",rc.dbId);
-      if(q.error)throw q.error;
-      q=await db.from("resources").update({active:false}).eq("id",rc.productId);
-      if(q.error)throw q.error;
+      const {error}=await db.rpc("archive_recipe",{p_recipe_id:rc.dbId});
+      if(error)throw error;
       await loadLocalState();
       toast("Recette retirée de la fabrication et de l'inventaire.");
     }catch(err){dbError(err);}
@@ -4124,6 +4175,11 @@ $('navigationSave').addEventListener('click',async()=>{
 
         if(!nameChanged && !typeChanged && !ingredientsChanged)continue;
 
+        if(ingredientsChanged){
+          const {error}=await db.rpc("save_recipe_ingredients",{p_recipe_id:rc.dbId,p_ingredients:rows});
+          if(error)throw error;
+        }
+
         let q;
         if(nameChanged){
           q=await db.from("resources").update({name}).eq("id",rc.productId);
@@ -4136,16 +4192,7 @@ $('navigationSave').addEventListener('click',async()=>{
           if(q.error)throw q.error;
         }
 
-        if(ingredientsChanged){
-          q=await db.from("recipe_ingredients").delete().eq("recipe_id",rc.dbId);
-          if(q.error)throw q.error;
-          if(rows.length){
-            q=await db.from("recipe_ingredients").insert(rows);
-            if(q.error)throw q.error;
-          }
-          q=await db.rpc("reset_fabrication_plan",{p_recipe_id:rc.dbId});
-          if(q.error)throw q.error;
-        }
+
 
         changedCount++;
       }
