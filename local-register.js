@@ -1,5 +1,7 @@
 "use strict";
 
+window.bastilleBatchSize = 2;
+
 window.bastilleRecipeTypes = Object.freeze({
   entree:"Entrées", plat:"Plats", dessert:"Desserts", boisson:"Boissons",
   alcool:"Alcools", tabac:"Tabac", autre:"Autres"
@@ -11,14 +13,14 @@ window.openLocalRegister = function (remote) {
     cabinet_state: {id:1,cabinet_name:"La Bastille",place:"Saint-Denis · Lemoyne",cash_balance:0},
     navigation_preferences: {id:1,item_order:[],version:0},
     resources: {id:"", name:"", stock:0, unit_price:0, category:"", active:true},
-    recipes: {id:"", name:"", product_resource_id:"", output_quantity:1, active:true, recipe_type:"autre"},
+    recipes: {id:"", name:"", product_resource_id:"", output_quantity:window.bastilleBatchSize, active:true, recipe_type:"autre"},
     recipe_ingredients: {recipe_id:"", ingredient_resource_id:"", quantity:0},
     fabrication_plans: {recipe_id:"", quantity:0},
     suppliers: {id:"", resource_id:null, unit_price:null, supplier_name:null, telegram:null, location:null, active:true},
     orders: {id:"", resource_id:"", supplier_id:"", resource_name:"", supplier_name:null, supplier_location:"", supplier_telegram:null, quantity:0, unit_price:0, total_price:0, delivery_fee:0, status:"", created_at:"", delivery_date:null, delivery_time:null, delivered_at:null},
     pricing: {product_resource_id:"", pharmacy_price:null, recommended_price:0, cabinet_return:0},
     pharmacy: {product_resource_id:"", pharmacy_quantity:0},
-    movements: {id:"", resource_id:null, quantity_delta:0, unit_price:null, cash_delta:0, movement_type:"", note:null, effective_date:"", created_at:"", cash_balance_after:0, actor_name:"", details:null},
+    movements: {id:"", resource_id:null, quantity_delta:0, unit_price:null, cash_delta:0, movement_type:"", production_unit_cost:null, note:null, effective_date:"", created_at:"", cash_balance_after:0, actor_name:"", details:null},
     unpaid_debts: {id:"", last_name:"", first_name:"", telegram:"", amount:0, debt_date:"", debt_time:"", created_by:"", created_at:""},
     bureau_messages: {id:"", body:"", author_id:"", author_name:"", created_at:"", attachment_path:null, attachment_name:null, attachment_type:null, attachment_size:null},
     attachments: {id:"", data:""},
@@ -26,7 +28,7 @@ window.openLocalRegister = function (remote) {
   const blank = () => Object.fromEntries(Object.entries(schema).map(([name,row]) =>
     [name, typeof row.id === "number" ? [structuredClone(row)] : []]));
   const badBackup = () => new Error("Ce fichier n’est pas une sauvegarde La Bastille valide.");
-  const numericNullable = new Set(["unit_price","pharmacy_price","attachment_size"]);
+  const numericNullable = new Set(["unit_price","production_unit_cost","pharmacy_price","attachment_size"]);
   const validate = backup => {
     if (backup?.application !== "la-bastille" || backup.version !== 1 || !backup.tables) throw badBackup();
     const tables = blank();
@@ -41,7 +43,9 @@ window.openLocalRegister = function (remote) {
         const record = {};
         for (const [field,defaultValue] of Object.entries(shape)) {
           const value = row[field] === undefined ? defaultValue : row[field];
-          if (field === "recipe_type") {
+          if (field === "output_quantity") {
+            record[field] = window.bastilleBatchSize;
+          } else if (field === "recipe_type") {
             record[field] = Object.hasOwn(window.bastilleRecipeTypes,value) ? value : "autre";
           } else if (field === "details") {
             if (value !== null && (!Number.isFinite(value?.stock_before) || !Number.isFinite(value?.stock_after))) throw badBackup();
@@ -138,15 +142,24 @@ window.openLocalRegister = function (remote) {
     if (row) Object.assign(row,values);
     else rows.push({[field]:id,...values});
   };
-  function movement(t,{p_resource_id:id=null,p_quantity_delta:quantity=0,p_unit_price:price=null,p_cash_delta:cash=0,p_movement_type:type,p_note:note=null,p_effective_date:date=now().slice(0,10)}) {
+  const ingredientsFor = (tables, recipeId) =>
+    tables.recipe_ingredients.filter(row=>row.recipe_id===recipeId);
+  const batchCost = (tables, ingredients) => ingredients.reduce((total, row) =>
+    total + row.quantity*(find(tables.resources,row.ingredient_resource_id)?.unit_price??0),0);
+
+  function movement(t,{p_resource_id:id=null,p_quantity_delta:quantity=0,p_unit_price:price=null,p_cash_delta:cash=0,p_movement_type:type,p_note:note=null,p_effective_date:date=now().slice(0,10)}, adjustStock=true) {
     const resource=find(t.resources,id);
     if (id && !resource) throw new Error("Article introuvable.");
-    if (resource && resource.stock+quantity<0) throw new Error("Stock insuffisant.");
+    if (adjustStock && resource && resource.stock+quantity<0) throw new Error("Stock insuffisant.");
+    const trackStock=adjustStock && !!resource;
     const before=resource?.stock;
-    if (resource) resource.stock+=quantity;
+    if (trackStock) resource.stock+=quantity;
+    const recipe=["VENTE","PHARMACIE_VENTE","RETRAIT_STOCK"].includes(type)
+      ? t.recipes.find(row=>row.product_resource_id===id && row.active) : null;
+    const productionUnitCost=recipe ? batchCost(t,ingredientsFor(t,recipe.id))/window.bastilleBatchSize : null;
     const cabinet=t.cabinet_state[0];
     cabinet.cash_balance=Math.round((cabinet.cash_balance+cash)*100)/100;
-    t.movements.push({id:uid(),resource_id:id,quantity_delta:quantity,unit_price:price,cash_delta:cash,movement_type:type,note,effective_date:date,created_at:now(),cash_balance_after:cabinet.cash_balance,actor_name:actor(t),details:resource?{stock_before:before,stock_after:resource.stock}:null});
+    t.movements.push({id:uid(),resource_id:id,quantity_delta:quantity,unit_price:price,cash_delta:cash,movement_type:type,note,effective_date:date,created_at:now(),cash_balance_after:cabinet.cash_balance,actor_name:actor(t),production_unit_cost:productionUnitCost,details:trackStock?{stock_before:before,stock_after:resource.stock}:null});
     return true;
   }
   function order(t,{p_resource_id:id,p_supplier_id:supplierId,p_quantity:quantity,p_delivery_fee:fee=0,p_delivery_date:date=null,p_delivery_time:time=null},status="en_cours") {
@@ -213,18 +226,24 @@ window.openLocalRegister = function (remote) {
     },
     craft_recipe(t,p) {
       const recipe=find(t.recipes,p.p_recipe_id);
-      if (!recipe?.active || !(p.p_quantity>0)) throw new Error("Fabrication invalide.");
-      for (const ingredient of t.recipe_ingredients.filter(row=>row.recipe_id===recipe.id)) {
-        movement(t,{p_resource_id:ingredient.ingredient_resource_id,p_quantity_delta:-ingredient.quantity*p.p_quantity,p_movement_type:"FABRICATION",p_note:recipe.name});
+      if (!recipe?.active || !Number.isSafeInteger(p.p_quantity) || p.p_quantity<1) throw new Error("Indique un nombre entier de fournées.");
+      const ingredients=ingredientsFor(t,recipe.id);
+      const size=window.bastilleBatchSize;
+      const cost=batchCost(t,ingredients);
+      const product=find(t.resources,recipe.product_resource_id);
+      const note=product?.name||recipe.name;
+      for (const ingredient of ingredients) {
+        const price=find(t.resources,ingredient.ingredient_resource_id)?.unit_price??0;
+        movement(t,{p_resource_id:ingredient.ingredient_resource_id,p_quantity_delta:-ingredient.quantity*p.p_quantity,p_unit_price:price,p_movement_type:"CONSOMMATION_FAB",p_note:note});
       }
-      movement(t,{p_resource_id:recipe.product_resource_id,p_quantity_delta:p.p_quantity*recipe.output_quantity,p_movement_type:"FABRICATION",p_note:recipe.name});
+      movement(t,{p_resource_id:recipe.product_resource_id,p_quantity_delta:p.p_quantity*size,p_unit_price:cost/size,p_movement_type:"FABRICATION",p_note:note});
       const plan=t.fabrication_plans.find(row=>row.recipe_id===recipe.id);
       if (plan) plan.quantity=Math.max(0,plan.quantity-p.p_quantity);
       return true;
     },
     queue_recipe_missing_with_suppliers(t,p) {
       const recipe=find(t.recipes,p.p_recipe_id);
-      if (!recipe?.active || !(p.p_quantity>0)) throw new Error("Fabrication invalide.");
+      if (!recipe?.active || !Number.isSafeInteger(p.p_quantity) || p.p_quantity<1) throw new Error("Indique un nombre entier de fournées.");
       let added=0;
       for (const row of t.recipe_ingredients.filter(item=>item.recipe_id===recipe.id)) {
         const id=row.ingredient_resource_id;
@@ -245,7 +264,7 @@ window.openLocalRegister = function (remote) {
       const revenue=sold*(t.pricing.find(row=>row.product_resource_id===id)?.pharmacy_price??0);
       if (sold) {
         mutations.set_pharmacy_quantity(t,{p_product_resource_id:id,p_quantity:p.p_current_quantity});
-        movement(t,{p_quantity_delta:-sold,p_cash_delta:revenue,p_unit_price:revenue/sold,p_movement_type:"PHARMACIE_VENTE",p_note:find(t.resources,id)?.name||"Vente au comptoir"});
+        movement(t,{p_resource_id:id,p_quantity_delta:-sold,p_cash_delta:revenue,p_unit_price:revenue/sold,p_movement_type:"PHARMACIE_VENTE",p_note:find(t.resources,id)?.name||"Vente au comptoir"},false);
       }
       return {sold_quantity:sold,revenue};
     },
