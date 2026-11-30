@@ -1,6 +1,6 @@
 # MÉMO DE CONTINUITÉ — LA BASTILLE
 
-Dernière mise à jour : 26 novembre 2026
+Dernière mise à jour : 30 novembre 2026
 
 Ce fichier est le carnet de référence du travail sur le site La Bastille. Le relire avant toute reprise, même dans une nouvelle conversation.
 
@@ -21,8 +21,8 @@ Conserver les éléments fonctionnels utiles et la structure générale de la ba
 
 1. Ne JAMAIS modifier le dépôt Saint-Denis : il est utilisé en production.
 2. Ne pas supprimer ni altérer les projets médicaux, leurs données ou leurs configurations Supabase.
-3. La Bastille doit être totalement indépendante : AUCUNE authentification, AUCUN Supabase, aucune requête vers un service distant.
-4. Stockage local navigateur uniquement, avec export et import de sauvegarde JSON.
+3. La Bastille utilise uniquement son projet Supabase dédié « Saloon Bastille ». Les sites médicaux restent indépendants.
+4. Le registre est partagé via Supabase et conserve l’export/import de sauvegardes JSON.
 5. Prévoir une sauvegarde de sécurité avant tout import qui remplace les données locales.
 6. Nouvelle décision du 26/11/2026 : commencer par copier la base Saint-Denis complète dans le dépôt La Bastille, puis adapter les écrans et fonctions progressivement, une par une. Ne pas reconstruire une version simplifiée depuis zéro.
 7. Retirer complètement les éléments médicaux : consultations, carnet de consultations, guide médical, tableau des fumigènes et section apprentis, ainsi que toute fonction exclusivement liée à ces modules.
@@ -140,3 +140,12 @@ Conséquences :
 - `bastille-theme.css` renforce le contraste des zones de lecture, des tableaux, des champs, du Bureau et du Comptoir. Le texte des boutons désactivés reste lisible.
 - `index.html` applique la couleur secondaire lisible au libellé de caisse et versionne la feuille de style.
 - Contrôle dans Chromium des douze rubriques à 1440 et 390 pixels avec des données de test. Le contrôle combine axe et un échantillonnage des fonds rendus derrière les textes.
+
+
+## 30 novembre 2026 — Connexion, équipe et registre partagé
+
+- Projet Supabase dédié « Saloon Bastille », référence `vgtljifcbuagqqpwndgo`. Le registre en ligne démarre vide.
+- Connexion par e-mail et mot de passe, inscription avec nom RP et accès en attente jusqu’à l’attribution d’un grade.
+- Grades : Patron et Co-patron (administration), Cuisinier, Barman, Salle. Le Patron gère les grades de direction. Les Co-patrons gèrent le personnel. Le premier compte Patron est attribué depuis Supabase après identification du compte de l’utilisateur.
+- La structure et les fonctions sont sous `supabase/`. Les contrôles d’accès sont appliqués par Supabase. Une sauvegarde concurrente ne remplace pas silencieusement une version plus récente du registre.
+- Dans Paramètres, « Transférer mon ancien registre local » importe la copie du navigateur après confirmation. Le bouton s’affiche pour un administrateur si un registre local existe. L’import JSON permet aussi de récupérer une sauvegarde d’un autre appareil.

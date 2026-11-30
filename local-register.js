@@ -1,6 +1,6 @@
 "use strict";
 
-window.openLocalRegister = function () {
+window.openLocalRegister = function (remote) {
   const key = "la-bastille-register-v1";
   const schema = {
     cabinet_state: {id:1,cabinet_name:"La Bastille",place:"Saint-Denis · Lemoyne",cash_balance:0},
@@ -64,6 +64,26 @@ window.openLocalRegister = function () {
   const write = tables => {
     localStorage.setItem(key,JSON.stringify(backup(tables)));
   };
+  const readRegister = async () => remote ? (await remote.read()).tables ?? blank() : read();
+  let pendingWrite = Promise.resolve();
+  function changeRegister(operation) {
+    const next = pendingWrite.then(async () => {
+      if (!remote) {
+        const tables = read();
+        const result = await operation(tables);
+        write(tables);
+        return result;
+      }
+      const snapshot = await remote.read();
+      const tables = snapshot.tables ?? blank();
+      const result = await operation(tables);
+      await remote.save(snapshot.version, tables);
+      return result;
+    });
+    pendingWrite = next.catch(() => {});
+    return next;
+  }
+  const actor = tables => remote?.profile()?.display_name || tables.cabinet_state[0].telegram_owner_name || "La Bastille";
   const status = (data,error=null) => ({data,error});
   const now = () => new Date().toISOString();
   const uid = () => crypto.randomUUID?.() || [...crypto.getRandomValues(new Uint32Array(4))].map(n=>n.toString(16)).join("-");
@@ -82,21 +102,23 @@ window.openLocalRegister = function () {
       update(value) { action="update"; payload=value; return query; },
       delete() { action="delete"; return query; },
       then(resolve,reject) {
-        return Promise.resolve().then(()=>{
+        return Promise.resolve().then(async()=>{
           try {
-            const tables=read();
-            const rows=tables[name];
-            if (!rows) throw new Error("Registre local inconnu.");
-            let selected=rows.filter(row=>filters.every(matches=>matches(row)));
-            if (action==="insert") {
-              selected=[payload].flat().map(record=>({...schema[name],id:uid(),created_at:now(),...record}));
-              rows.push(...selected);
-            }
-            if (action==="update") selected.forEach(row=>Object.assign(row,payload));
-            if (action==="delete") tables[name]=rows.filter(row=>!selected.includes(row));
-            if (action!=="read") write(tables);
-            selected.sort((a,b)=>sorts.reduce((result,sort)=>result||sort(a,b),0));
-            return status(singular ? selected[0]??null : selected.slice(0,limit));
+            const execute = tables => {
+              const rows=tables[name];
+              if (!rows) throw new Error("Registre local inconnu.");
+              let selected=rows.filter(row=>filters.every(matches=>matches(row)));
+              if (action==="insert") {
+                selected=[payload].flat().map(record=>({...schema[name],id:uid(),created_at:now(),...record}));
+                rows.push(...selected);
+              }
+              if (action==="update") selected.forEach(row=>Object.assign(row,payload));
+              if (action==="delete") tables[name]=rows.filter(row=>!selected.includes(row));
+              selected.sort((a,b)=>sorts.reduce((result,sort)=>result||sort(a,b),0));
+              return singular ? selected[0]??null : selected.slice(0,limit);
+            };
+            const data = action==="read" ? execute(await readRegister()) : await changeRegister(execute);
+            return status(data);
           } catch (error) { return status(null,error); }
         }).then(resolve,reject);
       }
@@ -117,7 +139,7 @@ window.openLocalRegister = function () {
     if (resource) resource.stock+=quantity;
     const cabinet=t.cabinet_state[0];
     cabinet.cash_balance=Math.round((cabinet.cash_balance+cash)*100)/100;
-    t.movements.push({id:uid(),resource_id:id,quantity_delta:quantity,unit_price:price,cash_delta:cash,movement_type:type,note,effective_date:date,created_at:now(),cash_balance_after:cabinet.cash_balance,actor_name:cabinet.telegram_owner_name||"La Bastille",details:resource?{stock_before:before,stock_after:resource.stock}:null});
+    t.movements.push({id:uid(),resource_id:id,quantity_delta:quantity,unit_price:price,cash_delta:cash,movement_type:type,note,effective_date:date,created_at:now(),cash_balance_after:cabinet.cash_balance,actor_name:actor(t),details:resource?{stock_before:before,stock_after:resource.stock}:null});
     return true;
   }
   function order(t,{p_resource_id:id,p_supplier_id:supplierId,p_quantity:quantity,p_delivery_fee:fee=0,p_delivery_date:date=null,p_delivery_time:time=null},status="en_cours") {
@@ -221,7 +243,7 @@ window.openLocalRegister = function () {
       return {sold_quantity:sold,revenue};
     },
     post_bureau_message_v2(t,p) {
-      t.bureau_messages.push({id:uid(),body:p.p_body,author_id:"local",author_name:t.cabinet_state[0].telegram_owner_name||"La Bastille",created_at:now(),attachment_path:p.p_attachment_path,attachment_name:p.p_attachment_name,attachment_type:p.p_attachment_type,attachment_size:p.p_attachment_size});
+      t.bureau_messages.push({id:uid(),body:p.p_body,author_id:remote?.profile()?.id||"local",author_name:actor(t),created_at:now(),attachment_path:p.p_attachment_path,attachment_name:p.p_attachment_name,attachment_type:p.p_attachment_type,attachment_size:p.p_attachment_size});
       return true;
     },
     delete_bureau_message(t,p) {
@@ -236,12 +258,9 @@ window.openLocalRegister = function () {
     from,
     async rpc(name,p={}) {
       try {
-        const tables=read();
-        if (Object.hasOwn(queries,name)) return status(queries[name](tables,p));
-        if (!Object.hasOwn(mutations,name)) throw new Error("Action indisponible dans le registre local.");
-        const data=mutations[name](tables,p);
-        write(tables);
-        return status(data);
+        if (Object.hasOwn(queries,name)) return status(queries[name](await readRegister(),p));
+        if (!Object.hasOwn(mutations,name)) throw new Error("Action indisponible dans le registre.");
+        return status(await changeRegister(tables => mutations[name](tables,p)));
       } catch (error) { return status(null,error); }
     },
     storage:{from:()=>({
@@ -250,20 +269,18 @@ window.openLocalRegister = function () {
           const bytes=new Uint8Array(await file.arrayBuffer());
           let binary="";
           for(let i=0;i<bytes.length;i+=8192) binary+=String.fromCharCode(...bytes.subarray(i,i+8192));
-          const tables=read();
           const type=mediaType.test(file.type)?file.type:"application/octet-stream";
-          tables.attachments.push({id:path,data:"data:"+type+";base64,"+btoa(binary)});
-          write(tables);
+          await changeRegister(tables => tables.attachments.push({id:path,data:"data:"+type+";base64,"+btoa(binary)}));
           return status(true);
         } catch(error) { return status(null,error); }
       },
       async remove(paths) {
-        const tables=read();
-        tables.attachments=tables.attachments.filter(row=>!paths.includes(row.id));
-        write(tables);
+        await changeRegister(tables => {
+          tables.attachments=tables.attachments.filter(row=>!paths.includes(row.id));
+        });
       },
       async createSignedUrl(path) {
-        const data=find(read().attachments,path)?.data;
+        const data=find((await readRegister()).attachments,path)?.data;
         if (!data) return status(null,new Error("Pièce jointe introuvable."));
         const [header,content]=data.split(",");
         const type=header.slice(5,-7);
@@ -271,16 +288,20 @@ window.openLocalRegister = function () {
         return status({signedUrl:URL.createObjectURL(new Blob([bytes],{type:mediaType.test(type)?type:"application/octet-stream"}))});
       }
     })},
-    exportBackup:()=>backup(read()),
+    exportBackup:async()=>backup(await readRegister()),
+    localBackup:()=>backup(read()),
+    emptyRegister:blank,
     previousBackup() {
       const saved=localStorage.getItem(key+"-avant-import");
       return saved ? backup(validate(JSON.parse(saved))) : null;
     },
     validateBackup:validate,
-    restore(tables) {
-      localStorage.setItem(key+"-avant-import",localStorage.getItem(key)??JSON.stringify(backup(blank())));
-      write(tables);
+    async restore(tables) {
+      await changeRegister(current => {
+        localStorage.setItem(key+"-avant-import",JSON.stringify(backup(current)));
+        Object.assign(current,tables);
+      });
     },
-    reset:()=>write(blank())
+    reset:()=>changeRegister(tables => Object.assign(tables,blank()))
   };
 };

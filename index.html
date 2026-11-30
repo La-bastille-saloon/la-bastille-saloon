@@ -1656,9 +1656,40 @@ body{background:#030609 var(--rh-wood) center/650px repeat!important;color:#f2ef
 </style>
 <link rel="stylesheet" href="bastille-theme.css?v=contraste">
 </head>
-<body class="is-admin" data-site-version="2026-11-27-contraste">
+<body class="locked" data-site-version="2026-11-27-contraste">
+<section id="bastilleGate" class="bastille-gate" aria-labelledby="bastilleGateTitle">
+  <div class="card">
+    <div class="card-body">
+      <h2 id="bastilleGateTitle">La Bastille</h2>
+      <form id="bastilleLogin">
+        <div id="bastilleNameField" class="field" hidden>
+          <label for="bastilleName">Nom RP</label>
+          <input id="bastilleName" autocomplete="nickname" minlength="2" maxlength="60">
+        </div>
+        <div class="field">
+          <label for="bastilleEmail">Adresse e-mail</label>
+          <input id="bastilleEmail" type="email" autocomplete="username" required>
+        </div>
+        <div class="field">
+          <label for="bastillePassword">Mot de passe</label>
+          <input id="bastillePassword" type="password" autocomplete="current-password" required>
+        </div>
+        <div class="form-actions">
+          <button class="btn" id="bastilleSubmit" type="submit">Se connecter</button>
+          <button class="btn secondary" id="bastilleToggleSignup" type="button">Créer un compte</button>
+        </div>
+      </form>
+      <p id="bastilleGateMessage" role="status">Chargement de la connexion…</p>
+      <div id="bastillePending" class="form-actions" hidden>
+        <button class="btn secondary" id="bastilleCheck" type="button">Vérifier mon accès</button>
+        <button class="btn ghost" id="bastilleExit" type="button">Se déconnecter</button>
+      </div>
+    </div>
+  </div>
+</section>
 
-<div class="app">
+
+<div class="app" inert>
   <aside class="sidebar">
     <div class="brand">
       <div class="seal" aria-hidden="true">LB</div>
@@ -1688,10 +1719,11 @@ body{background:#030609 var(--rh-wood) center/650px repeat!important;color:#f2ef
     </div>
     <div class="user-box">
       <strong id="userName">La Bastille</strong>
-      <div class="mutedline" id="userRole">Registre local</div>
+      <div class="mutedline" id="userRole"></div>
       <div class="sync-state busy" id="syncState">Chargement…</div>
       <div class="user-actions">
         <button class="btn ghost" id="refreshBtn" type="button">Actualiser</button>
+        <button class="btn ghost" id="logoutBtn" type="button">Se déconnecter</button>
       </div>
     </div>
 
@@ -2275,6 +2307,14 @@ body{background:#030609 var(--rh-wood) center/650px repeat!important;color:#f2ef
     <section id="settings" class="view">
       <div class="grid two">
         <div class="card">
+          <h3 class="section-title">Équipe du saloon</h3>
+          <div class="card-body">
+            <p id="teamStatus" role="status"></p>
+            <div id="teamList"></div>
+            <button class="btn secondary" id="teamRefresh" type="button">Actualiser l’équipe</button>
+          </div>
+        </div>
+        <div class="card">
           <h3 class="section-title">Identité du saloon</h3>
           <div class="card-body">
             <div class="field"><label>Nom du saloon</label><input id="settingName"></div>
@@ -2292,14 +2332,15 @@ body{background:#030609 var(--rh-wood) center/650px repeat!important;color:#f2ef
           <h3 class="section-title">Sauvegarde des données</h3>
           <div class="card-body">
             <p id="backupStatus" role="status"></p>
-            <p class="muted" style="margin-top:0">Les modifications sont enregistrées automatiquement dans ce navigateur. Utilise l’export JSON pour conserver une copie ou transférer le registre sur un autre appareil.</p>
+            <p class="muted" style="margin-top:0">Le registre est partagé entre les membres autorisés. Garde une copie en exportant une sauvegarde JSON.</p>
             <div class="form-actions">
               <button class="btn secondary" id="exportData" type="button">Exporter une sauvegarde</button>
+              <button class="btn secondary" id="importBrowser" type="button" hidden>Transférer mon ancien registre local</button>
               <button class="btn secondary" id="exportPrevious" type="button" hidden>Exporter la copie avant import</button>
               <label class="btn ghost" style="display:inline-flex;align-items:center">Importer une sauvegarde<input type="file" id="importData" accept=".json" hidden></label>
             </div>
             <div class="warning">
-              L’import remplace les données affichées. Le registre précédent est conservé comme copie de sécurité dans ce navigateur.
+              L’import remplace le registre partagé pour toute l’équipe. Le registre précédent est conservé comme copie de sécurité dans ce navigateur.
             </div>
             <hr class="sep">
             <button class="btn danger admin-only" id="resetAll">Réinitialiser toutes les données</button>
@@ -2333,17 +2374,24 @@ body{background:#030609 var(--rh-wood) center/650px repeat!important;color:#f2ef
 
 <div class="toast" id="toast"></div>
 
-<script src="local-register.js?v=suppliers"></script>
+<script src="https://cdn.jsdelivr.net/npm/@supabase/supabase-js@2.119.2"></script>
+<script src="bastille-auth.js?v=1"></script>
+<script src="local-register.js?v=shared-1"></script>
 <script>
 (async function(){
-  const db = window.openLocalRegister();
+  if (!window.supabase) {
+    document.getElementById("bastilleGateMessage").textContent="Le service de connexion ne s’est pas chargé. Actualise la page.";
+    return;
+  }
+  const account = window.openBastilleAccount();
+  const db = window.openLocalRegister(account);
   const defaults = {
     settings:{name:"La Bastille",place:"Saint-Denis · Lemoyne",telegram:""},
     cash:0,resources:[],recipes:[],fabricationPlans:[],suppliers:[],orders:[],pricing:[],history:[]
   };
   let state = JSON.parse(JSON.stringify(defaults));
-  const localAuthorId = "local";
-  const isAdmin = true;
+  let localAuthorId = null;
+  let isAdmin = false;
   let isRefreshing = false;
   let bureauSelectedFile = null;
   let bureauLoading = false;
@@ -2530,6 +2578,7 @@ $('navigationSave').addEventListener('click',async()=>{
     isRefreshing=true;
     if(!silent)setSync("Chargement du registre…","busy");
     try{
+      await account.reload();
       const [cab,resources,recipes,ingredients,fabricationPlans,suppliers,orders,pricing,movements,pharmacy] = await Promise.all([
         db.from("cabinet_state").select("*").eq("id",1).single(),
         db.from("resources").select("*").order("name"),
@@ -2624,11 +2673,11 @@ $('navigationSave').addEventListener('click',async()=>{
         };
       });
       renderAll();
-      $("userName").textContent=state.settings.ownerName||"La Bastille";
-      setSync("Enregistré dans ce navigateur","ok");
+      $("userName").textContent=account.profile()?.display_name||"La Bastille";
+      setSync("Registre partagé à jour","ok");
     }catch(error){
       console.error(error);
-      setSync("Stockage local indisponible","bad");
+      setSync("Registre en ligne indisponible","bad");
       if(!silent)dbError(error,"Impossible de charger la base de données.");
     }finally{isRefreshing=false;}
   }
@@ -3031,7 +3080,7 @@ $('navigationSave').addEventListener('click',async()=>{
         <td colspan="4">
           <div class="supplier-place-heading">
             <strong>${esc(place)}</strong>
-            <div class="supplier-place-products"><small>Produits vendus :</small>${productSummary}${place!=="Lieu non renseigné"?`<button class="btn secondary supplier-add-ingredient" type="button" data-place="${esc(place)}" aria-label="Ajouter un ingrédient à ${esc(place)}" title="Ajouter un ingrédient">+</button>${isAdmin?`<button class="btn danger supplier-delete-place" type="button" data-place="${esc(place)}" aria-label="Supprimer le lieu ${esc(place)}" title="Supprimer ce lieu">Supprimer le lieu</button>`:""}`:""}</div>
+            <div class="supplier-place-products"><small>Produits vendus :</small>${productSummary}${isAdmin&&place!=="Lieu non renseigné"?`<button class="btn secondary supplier-add-ingredient" type="button" data-place="${esc(place)}" aria-label="Ajouter un ingrédient à ${esc(place)}" title="Ajouter un ingrédient">+</button>${isAdmin?`<button class="btn danger supplier-delete-place" type="button" data-place="${esc(place)}" aria-label="Supprimer le lieu ${esc(place)}" title="Supprimer ce lieu">Supprimer le lieu</button>`:""}`:""}</div>
           </div>
         </td>
       </tr>`;
@@ -3774,7 +3823,7 @@ $('navigationSave').addEventListener('click',async()=>{
     try{
       const {error}=await db.rpc("apply_movement",{p_resource_id:resource?.id||null,p_quantity_delta:qDelta,p_unit_price:["ACHAT","VENTE"].includes(type)?price:null,p_cash_delta:cashDelta,p_movement_type:type,p_note:note||null,p_effective_date:$("mvDate").value||todayISO()});
       if(error)throw error;
-      $("movementForm").reset();$("mvDate").value=todayISO();fillMovementResources();await loadLocalState();toast("Opération enregistrée localement.");
+      $("movementForm").reset();$("mvDate").value=todayISO();fillMovementResources();await loadLocalState();toast("Opération enregistrée dans le registre.");
     }catch(err){dbError(err);}
   });
   $("resetMovement").addEventListener("click",()=>{$("movementForm").reset();$("mvDate").value=todayISO();fillMovementResources();calcMovementTotal();toast("Zone de saisie réinitialisée.");});
@@ -4203,7 +4252,7 @@ $('navigationSave').addEventListener('click',async()=>{
         const payload={unit_price:price,supplier_name:name||null,telegram:telegram||null};
         q=await db.from("suppliers").update(payload).eq("id",supplierId).eq("active",true);if(q.error)throw q.error;
       }
-      await loadLocalState();toast("Fournisseurs enregistrés localement.");
+      await loadLocalState();toast("Fournisseurs enregistrés dans le registre.");
     }catch(err){dbError(err);}
   });
   $("bureauAttachBtn").addEventListener("click",()=>$("bureauFile").click());
@@ -4251,15 +4300,15 @@ $('navigationSave').addEventListener('click',async()=>{
   $("saveSettings").addEventListener("click",async()=>{
     if(!isAdmin){toast("Action réservée à l’administrateur.");return;}
     const payload={telegram_owner_name:$("settingOwnerName").value.trim(),cabinet_name:$("settingName").value.trim()||defaults.settings.name,place:$("settingPlace").value.trim()||defaults.settings.place,telegram:$("settingTelegram").value.trim(),cash_balance:Math.max(0,num($("settingCash").value))};
-    try{const {error}=await db.from("cabinet_state").update(payload).eq("id",1).select("id").single();if(error)throw error;await loadLocalState();toast("Paramètres enregistrés localement.");}catch(err){dbError(err);}
+    try{const {error}=await db.from("cabinet_state").update(payload).eq("id",1).select("id").single();if(error)throw error;await loadLocalState();toast("Paramètres enregistrés dans le registre.");}catch(err){dbError(err);}
   });
   function reportBackup(message) {
     $("backupStatus").textContent=message;
     toast(message);
   }
-  function exportRegister(getBackup, suffix="") {
+  async function exportRegister(getBackup, suffix="") {
     try {
-      const blob=new Blob([JSON.stringify(getBackup(),null,2)],{type:"application/json"});
+      const blob=new Blob([JSON.stringify(await getBackup(),null,2)],{type:"application/json"});
       const url=URL.createObjectURL(blob);
       const link=document.createElement("a");
       link.href=url;
@@ -4282,13 +4331,13 @@ $('navigationSave').addEventListener('click',async()=>{
     if (!file) return;
     input.disabled=true;
     try {
-      if (file.size>10*1024*1024) throw new Error("Le fichier dépasse la capacité du registre local.");
+      if (file.size>10*1024*1024) throw new Error("Le fichier dépasse la limite d’import de 10 Mo.");
       let backup;
       try { backup=JSON.parse((await file.text()).replace(/^\uFEFF/,"")); }
       catch (_) { throw new Error("Le fichier ne contient pas du JSON valide."); }
       const tables=db.validateBackup(backup);
-      if (!confirm("Remplacer le registre local par cette sauvegarde ?")) return;
-      db.restore(tables);
+      if (!confirm("Remplacer le registre partagé par cette sauvegarde ?")) return;
+      await db.restore(tables);
       showPreviousBackup();
       await loadLocalState(false,true);
       reportBackup("Sauvegarde restaurée.");
@@ -4296,15 +4345,151 @@ $('navigationSave').addEventListener('click',async()=>{
     finally { input.value=""; input.disabled=false; }
   });
   $("resetAll").addEventListener("click",async()=>{
-    if (!confirm("Effacer toutes les données du registre stockées dans ce navigateur ?")) return;
-    try { db.reset(); await loadLocalState(false,true); reportBackup("Registre local remis à zéro."); }
+    if (!confirm("Effacer toutes les données du registre partagé ?")) return;
+    try { await db.reset(); await loadLocalState(false,true); reportBackup("Registre partagé remis à zéro."); }
     catch (error) { reportBackup(error.message); }
   });
-  $("refreshBtn").addEventListener("click",()=>loadLocalState(false,true));
+  $("importBrowser").addEventListener("click",async()=>{
+    if (!confirm("Remplacer le registre partagé par les données conservées sur ce navigateur ?")) return;
+    try {
+      await db.restore(db.localBackup().tables);
+      showPreviousBackup();
+      await loadLocalState(false,true);
+      reportBackup("Ancien registre transféré.");
+    } catch(error) { reportBackup(error.message); }
+  });
+  $("refreshBtn").addEventListener("click",()=>refreshProfile());
+
+  let signup = false;
+  let sessionPending = false;
+  function setSignup(value) {
+    signup = value;
+    $("bastilleNameField").hidden = !value;
+    $("bastilleName").required = value;
+    $("bastillePassword").autocomplete = value ? "new-password" : "current-password";
+    $("bastillePassword").minLength = value ? 6 : 0;
+    $("bastilleSubmit").textContent = value ? "Créer mon compte" : "Se connecter";
+    $("bastilleToggleSignup").textContent = value ? "J’ai déjà un compte" : "Créer un compte";
+    $("bastilleGateMessage").textContent = value ? "Utilise ton nom RP. La direction devra valider ton accès." : "";
+  }
+
+  async function showProfile(profile) {
+    const unlocked = !!profile?.grade;
+    const app = document.querySelector(".app");
+    isAdmin = account.admin(profile);
+    localAuthorId = profile?.id ?? null;
+    document.body.classList.toggle("is-admin",isAdmin);
+    document.body.classList.toggle("locked",!unlocked);
+    app.inert = !unlocked;
+    $("bastilleGate").hidden = unlocked;
+    $("bastilleLogin").hidden = !!profile;
+    $("bastillePending").hidden = !profile || unlocked;
+    $("bastilleGateMessage").textContent = profile && !unlocked ? "Compte créé. La direction du saloon doit valider ton accès." : "";
+    $("userRole").textContent = account.labels[profile?.grade] ?? "";
+    if (!unlocked) {
+      setView("dashboard");
+      return;
+    }
+    try {
+      $("importBrowser").hidden = !isAdmin || !localStorage.getItem("la-bastille-register-v1");
+    } catch (_) { $("importBrowser").hidden = true; }
+    if (!isAdmin && ["settings","recipes"].includes(document.querySelector(".view.active")?.id)) setView("dashboard");
+    await loadLocalState(false,true);
+    await loadNavigation();
+  }
+
+  async function refreshProfile() {
+    try { await showProfile(await account.refresh()); }
+    catch(error) {
+      await showProfile(null);
+      $("bastilleGateMessage").textContent = error.message;
+    }
+  }
+
+  $("bastilleToggleSignup").addEventListener("click",()=>setSignup(!signup));
+  $("bastilleLogin").addEventListener("submit",async event=>{
+    event.preventDefault();
+    if (sessionPending) return;
+    const name = signup ? $("bastilleName").value.trim() : null;
+    if (signup && name.length<2) {
+      $("bastilleGateMessage").textContent = "Entre ton nom RP.";
+      return;
+    }
+    sessionPending = true;
+    $("bastilleSubmit").disabled = true;
+    $("bastilleGateMessage").textContent = signup ? "Création du compte…" : "Connexion…";
+    try {
+      const profile = await account.authenticate($("bastilleEmail").value.trim(),$("bastillePassword").value,name);
+      $("bastillePassword").value = "";
+      await showProfile(profile);
+    } catch(error) { $("bastilleGateMessage").textContent = error.message; }
+    finally {
+      sessionPending = false;
+      $("bastilleSubmit").disabled = false;
+    }
+  });
+  $("bastilleCheck").addEventListener("click",refreshProfile);
+  async function logout() {
+    try { await account.logout(); await showProfile(null); }
+    catch(error) { toast(error.message); }
+  }
+  $("bastilleExit").addEventListener("click",logout);
+  $("logoutBtn").addEventListener("click",logout);
+  account.onSessionChange(()=>showProfile(null));
+
+  async function renderTeam() {
+    if (!isAdmin) return;
+    const list = $("teamList");
+    const status = $("teamStatus");
+    status.textContent = "Chargement de l’équipe…";
+    try {
+      const members = await account.team();
+      list.replaceChildren();
+      for (const member of members) {
+        const row = document.createElement("div");
+        row.className = "bastille-team-row";
+        const name = document.createElement("strong");
+        name.textContent = member.display_name;
+        row.append(name);
+        const canEdit = member.id !== localAuthorId && member.grade !== "patron"
+          && (account.profile().grade === "patron" || member.grade !== "co_patron");
+        if (canEdit) {
+          const select = document.createElement("select");
+          select.setAttribute("aria-label","Grade de "+member.display_name);
+          select.append(new Option("En attente",""));
+          for (const [value,label] of Object.entries(account.labels)) {
+            if (value==="patron" || (value==="co_patron" && account.profile().grade!=="patron")) continue;
+            select.append(new Option(label,value));
+          }
+          select.value = member.grade ?? "";
+          select.addEventListener("change",async()=>{
+            select.disabled = true;
+            try {
+              await account.assign(member.id,select.value || null);
+              member.grade = select.value || null;
+              status.textContent = "Grade enregistré.";
+            } catch(error) {
+              select.value = member.grade ?? "";
+              status.textContent = error.message;
+            } finally { select.disabled = false; }
+          });
+          row.append(select);
+        } else {
+          const grade = document.createElement("span");
+          grade.textContent = account.labels[member.grade] ?? "En attente";
+          row.append(grade);
+        }
+        list.append(row);
+      }
+      status.textContent = "";
+    } catch(error) { status.textContent = error.message; }
+  }
+  $("settingsNav").addEventListener("click",renderTeam);
+  $("teamRefresh").addEventListener("click",renderTeam);
 
   $("todayLabel").textContent=new Intl.DateTimeFormat("fr-FR",{day:"2-digit",month:"long",year:"numeric"}).format(new Date());
   $("mvDate").value=todayISO();
-  await loadLocalState();
+  await refreshProfile();
 })();
 
 </script>

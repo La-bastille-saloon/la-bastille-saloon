@@ -267,3 +267,34 @@ main .card.metric.accent .sub { color: var(--bastille-gold) !important; }
                 linear-gradient(90deg, #160d09aa, transparent 64%);
   }
 }
+
+.bastille-gate {
+  position: fixed;
+  inset: 0;
+  z-index: 10000;
+  display: grid;
+  place-items: center;
+  overflow: auto;
+  padding: 1.25rem;
+  background: #190d0be8;
+}
+.bastille-gate > .card {
+  width: min(100%, 27rem);
+}
+.bastille-gate h2 {
+  margin-bottom: 1rem;
+}
+.bastille-gate .field + .field {
+  margin-top: 0.7rem;
+}
+.bastille-gate[hidden], .bastille-gate [hidden] {
+  display: none !important;
+}
+.bastille-team-row {
+  display: flex;
+  align-items: center;
+  justify-content: space-between;
+  flex-wrap: wrap;
+  gap: 0.5rem;
+  margin-bottom: 0.75rem;
+}
