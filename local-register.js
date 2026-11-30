@@ -1,6 +1,7 @@
 "use strict";
 
 window.bastilleBatchSize = 2;
+window.bastilleAlcoholResale = "revente_alcool";
 
 window.bastilleRecipeTypes = Object.freeze({
   entree:"Entrées", plat:"Plats", dessert:"Desserts", boisson:"Boissons",
@@ -168,9 +169,9 @@ window.openLocalRegister = function (remote) {
     const trackStock=adjustStock && !!resource;
     const before=resource?.stock;
     if (trackStock) resource.stock+=quantity;
-    const recipe=["VENTE","PHARMACIE_VENTE","RETRAIT_STOCK"].includes(type)
-      ? recipeForProduct(t,id) : null;
-    const productionUnitCost=recipe ? ingredientCost(t,id) : null;
+    const saleOrWithdrawal=["VENTE","PHARMACIE_VENTE","RETRAIT_STOCK"].includes(type);
+    const productionUnitCost=saleOrWithdrawal &&
+      (resource?.category===window.bastilleAlcoholResale || recipeForProduct(t,id)) ? ingredientCost(t,id) : null;
     const cabinet=t.cabinet_state[0];
     cabinet.cash_balance=Math.round((cabinet.cash_balance+cash)*100)/100;
     t.movements.push({id:uid(),resource_id:id,quantity_delta:quantity,unit_price:price,cash_delta:cash,movement_type:type,note,effective_date:date,created_at:now(),cash_balance_after:cabinet.cash_balance,actor_name:actor(t),production_unit_cost:productionUnitCost,details:trackStock?{stock_before:before,stock_after:resource.stock}:null});
@@ -192,7 +193,10 @@ window.openLocalRegister = function (remote) {
   const prices = t => t.recipes.filter(row=>row.active).map(recipe=>{
     const id=recipe.product_resource_id;
     return {product_resource_id:id,product_name:find(t.resources,id)?.name,pharmacy_sellable:!recipe.name.startsWith("__NON_PHARMACY__:"),...t.pricing.find(row=>row.product_resource_id===id),recipe_type:recipe.recipe_type};
-  });
+  }).concat(t.resources.filter(row=>row.active && row.category===window.bastilleAlcoholResale).map(resource=>({
+    ...t.pricing.find(row=>row.product_resource_id===resource.id),
+    product_resource_id:resource.id,product_name:resource.name,pharmacy_sellable:true,recipe_type:"alcool",resale:true
+  })));
   const queries = {
     get_fabrication_plans:t=>t.fabrication_plans,
     get_orders_v2:t=>t.orders,
@@ -244,7 +248,7 @@ window.openLocalRegister = function (remote) {
       const ids=new Set();
       const rows=entries.map(row=>{
         const resource=find(t.resources,row.ingredient_resource_id);
-        if (!resource?.active || !Number.isFinite(row.quantity) || row.quantity<=0 || ids.has(resource.id)) {
+        if (!resource?.active || resource.category===window.bastilleAlcoholResale || !Number.isFinite(row.quantity) || row.quantity<=0 || ids.has(resource.id)) {
           throw new Error("Ingrédient ou quantité invalide.");
         }
         ids.add(resource.id);
@@ -311,7 +315,11 @@ window.openLocalRegister = function (remote) {
       const id=p.p_product_resource_id;
       const previous=t.pharmacy.find(row=>row.product_resource_id===id)?.pharmacy_quantity??0;
       const sold=Math.max(0,previous-p.p_current_quantity);
-      const revenue=sold*(t.pricing.find(row=>row.product_resource_id===id)?.pharmacy_price??0);
+      const price=t.pricing.find(row=>row.product_resource_id===id)?.pharmacy_price??0;
+      if (sold && find(t.resources,id)?.category===window.bastilleAlcoholResale && price<=0) {
+        throw new Error("Renseigne le prix de vente au comptoir avant de valider la vente.");
+      }
+      const revenue=sold*price;
       if (sold) {
         mutations.set_pharmacy_quantity(t,{p_product_resource_id:id,p_quantity:p.p_current_quantity});
         movement(t,{p_resource_id:id,p_quantity_delta:-sold,p_cash_delta:revenue,p_unit_price:revenue/sold,p_movement_type:"PHARMACIE_VENTE",p_note:find(t.resources,id)?.name||"Vente au comptoir"},false);

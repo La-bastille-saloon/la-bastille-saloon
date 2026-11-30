@@ -1830,7 +1830,7 @@ body.locked .app, .app[hidden], .bastille-gate[hidden], .bastille-gate [hidden] 
 
       <div class="sd-dashboard-bottom">
         <div class="card pricing-card">
-          <h3 class="section-title">Prix de vente des recettes <small>modifiables uniquement par l’administrateur</small></h3>
+          <h3 class="section-title">Prix de vente des produits <small>modifiables uniquement par l’administrateur</small></h3>
           <div class="card-body">
             <div class="table-wrap">
               <table class="pricing-table">
@@ -1872,7 +1872,7 @@ body.locked .app, .app[hidden], .bastille-gate[hidden], .bastille-gate [hidden] 
         <div class="card-body">
           <form id="newOrderForm" class="orders-form">
             <div class="field">
-              <label>Ingrédient</label>
+              <label for="orderIngredient">Produit à commander</label>
               <select id="orderIngredient"></select>
             </div>
             <div class="field">
@@ -2410,7 +2410,7 @@ body.locked .app, .app[hidden], .bastille-gate[hidden], .bastille-gate [hidden] 
 
 <script src="https://cdn.jsdelivr.net/npm/@supabase/supabase-js@2.119.2"></script>
 <script src="bastille-auth.js?v=1"></script>
-<script src="local-register.js?v=preparations"></script>
+<script src="local-register.js?v=revente-alcools"></script>
 <script>
 (async function(){
   if (!window.supabase) {
@@ -2453,7 +2453,8 @@ body.locked .app, .app[hidden], .bastille-gate[hidden], .bastille-gate [hidden] 
   const res=id=>state.resources.find(r=>r.id===id);
   const recipe=id=>state.recipes.find(r=>r.productId===id);
   const activeResources=()=>state.resources.filter(r=>r.active!==false);
-  const ingredientResources=()=>state.resources.filter(r=>r.active!==false&&r.kind==="ingredient");
+  const ingredientResources=()=>activeResources().filter(r=>r.kind==="ingredient");
+  const supplierResources=()=>activeResources().filter(r=>r.kind==="ingredient" || r.kind==="revente");
   const esc=s=>String(s??"").replace(/[&<>"']/g,m=>({"&":"&amp;","<":"&lt;",">":"&gt;","\"":"&quot;","'":"&#039;"}[m]));
 
   const batchSize = window.bastilleBatchSize;
@@ -2463,7 +2464,7 @@ body.locked .app, .app[hidden], .bastille-gate[hidden], .bastille-gate [hidden] 
     `<option value="${key}"${selected===key?" selected":""}>${label}</option>`).join("");
   const recipeGroupList = Object.entries(recipeTypes);
   const stockGroupList = [["ingredients","Ingrédients"],...recipeGroupList];
-  const stockType = item => item.kind==="ingredient" ? "ingredients" : recipe(item.id)?.type ?? "autre";
+  const stockType = item => item.kind==="ingredient" ? "ingredients" : item.kind==="revente" ? "alcool" : recipe(item.id)?.type ?? "autre";
 
   function groupedRecipes(items, typeOf, nameOf, renderGroup, groups=recipeGroupList){
     return groups.map(([key,label])=>{
@@ -2503,7 +2504,7 @@ body.locked .app, .app[hidden], .bastille-gate[hidden], .bastille-gate [hidden] 
     const msg=error?.message||fallback;
     toast(msg.includes("duplicate")?"Ce nom existe déjà.":msg);
   }
-  function inventoryStockResources(){return activeResources().filter(r=>r.kind==="ingredient" || state.recipes.some(rc=>rc.productId===r.id));}
+  function inventoryStockResources(){return activeResources().filter(r=>r.kind!=="plat" || recipe(r.id));}
   function stockValue(){return inventoryStockResources().reduce((a,r)=>a+num(r.stock)*num(r.unitPrice),0);}
   function pharmacyStockValue(){
     return pharmacyItems.reduce((total,item)=>
@@ -2652,7 +2653,7 @@ $('navigationSave').addEventListener('click',async()=>{
       state.settings={ownerName:c.telegram_owner_name??"",name:c.cabinet_name||defaults.settings.name,place:c.place||defaults.settings.place,telegram:c.telegram||""};
       state.cash=num(c.cash_balance);
       state.resources=(resources.data||[]).map(r=>({
-        id:r.id,name:resourceNameText(r.name),stock:num(r.stock),unitPrice:num(r.unit_price),kind:r.category==="ingredient"?"ingredient":"plat",active:r.active!==false
+        id:r.id,name:resourceNameText(r.name),stock:num(r.stock),unitPrice:num(r.unit_price),kind:r.category==="ingredient"?"ingredient":r.category===window.bastilleAlcoholResale?"revente":"plat",active:r.active!==false
       }));
       state.recipes=(recipes.data||[]).map(rc=>{
         const map={};
@@ -2789,10 +2790,10 @@ $('navigationSave').addEventListener('click',async()=>{
     const select=$("orderIngredient");
     if(!select)return;
     const current=select.value;
-    const ingredients=ingredientResources();
+    const ingredients=supplierResources();
     select.innerHTML=ingredients.length
       ? ingredients.map(r=>`<option value="${esc(r.id)}">${esc(resourceNameText(r.name))}</option>`).join("")
-      : '<option value="">Aucun ingrédient</option>';
+      : '<option value="">Aucun produit</option>';
     if(ingredients.some(r=>r.id===current))select.value=current;
     fillOrderSuppliers();
   }
@@ -2974,7 +2975,7 @@ $('navigationSave').addEventListener('click',async()=>{
       .filter(r=>r.kind!=="plat" || state.recipes.some(rc=>rc.productId===r.id && rc.quickStock!==false))
       .sort((a,b)=>num(a.stock)-num(b.stock))
       .slice(0,6);
-    $("lowStockPanel").innerHTML=low.length?low.map(r=>`<div style="display:grid;grid-template-columns:1fr auto;gap:12px;align-items:center;padding:9px 0;border-bottom:1px solid rgba(91,134,173,.12)"><div><strong style="color:#dce7f0">${esc(resourceNameText(r.name))}</strong><div class="hint">${r.kind==="plat"?recipeTypes[recipe(r.id)?.type??"autre"]:"Ingrédient"}</div></div><span class="pill ${num(r.stock)<=5?"red":"gold"}">${num(r.stock)} en stock</span></div>`).join(""):`<div class="empty">Aucune ressource.</div>`;
+    $("lowStockPanel").innerHTML=low.length?low.map(r=>`<div style="display:grid;grid-template-columns:1fr auto;gap:12px;align-items:center;padding:9px 0;border-bottom:1px solid rgba(91,134,173,.12)"><div><strong style="color:#dce7f0">${esc(resourceNameText(r.name))}</strong><div class="hint">${r.kind==="revente"?"Alcool de revente":r.kind==="plat"?recipeTypes[recipe(r.id)?.type??"autre"]:"Ingrédient"}</div></div><span class="pill ${num(r.stock)<=5?"red":"gold"}">${num(r.stock)} en stock</span></div>`).join(""):`<div class="empty">Aucune ressource.</div>`;
     const recent=[...state.history].reverse().slice(0,5);
     $("recentPanel").innerHTML=recent.length?recent.map(h=>`<div style="padding:9px 0;border-bottom:1px solid rgba(91,134,173,.12)"><div style="display:flex;justify-content:space-between;gap:10px"><strong style="color:#dce7f0">${esc(typeLabel(h.type))}</strong><span class="muted">${esc(h.date)}</span></div><div class="hint">${esc(h.resourceId?res(h.resourceId)?.name||h.resourceName||"Ressource":h.note||"Caisse")}${h.qty?` · ${h.qty}`:""}</div></div>`).join(""):`<div class="empty">Aucun mouvement enregistré.</div>`;
   }
@@ -2989,7 +2990,7 @@ $('navigationSave').addEventListener('click',async()=>{
     const current=$("mvResource").value;
     const type=$("mvType").value;
     const withdrawal=type==="RETRAIT_STOCK";
-    let resources=activeResources().filter(r=>r.kind==="ingredient" || state.recipes.some(rc=>rc.productId===r.id));
+    let resources=activeResources().filter(r=>r.kind!=="plat" || recipe(r.id));
     if(withdrawal)resources=resources.filter(r=>state.recipes.some(rc=>rc.productId===r.id));
     $("mvResource").innerHTML=groupedRecipes(resources,stockType,r=>r.name,
       (label,rows)=>`<optgroup label="${esc(label)}">${rows.map(r=>
@@ -3014,7 +3015,13 @@ $('navigationSave').addEventListener('click',async()=>{
     const type=$("mvType").value;
     const withdrawal=type==="RETRAIT_STOCK";
     const r=res($("mvResource").value);
-    $("mvPrice").value=withdrawal?"0.00":num(r?.unitPrice).toFixed(2);
+    if(type==="VENTE" && r?.kind==="revente"){
+      const item=state.pricing.find(p=>p.productId===r.id);
+      const price=item?.recommendedPrice || item?.pharmacyPrice;
+      $("mvPrice").value=price>0 ? price.toFixed(2) : "";
+    }else{
+      $("mvPrice").value=withdrawal?"0.00":num(r?.unitPrice).toFixed(2);
+    }
     const bankNote="à remettre à la caisse du saloon";
     if(withdrawal){
       $("mvNote").value=bankNote;
@@ -3510,7 +3517,7 @@ $('navigationSave').addEventListener('click',async()=>{
     const body=$("pharmacyBody");
     if(!body)return;
     if(!pharmacyItems.length){
-      body.innerHTML='<tr><td colspan="4" class="pharmacy-empty">Aucune recette active.</td></tr>';
+      body.innerHTML='<tr><td colspan="4" class="pharmacy-empty">Aucun produit disponible au comptoir.</td></tr>';
       return;
     }
     body.innerHTML=groupedRecipes(pharmacyItems,item=>recipeType(item.recipe_type),item=>item.product_name,
@@ -3909,6 +3916,11 @@ $('navigationSave').addEventListener('click',async()=>{
     const resource=isOther?null:res($("mvResource").value);
     const type=$("mvType").value,qty=num($("mvQty").value);
     const price=num($("mvPrice").value),total=qty*price;
+    if(type==="VENTE" && resource?.kind==="revente" && price<=0){
+      toast("Indique le prix de vente de ce produit.");
+      $("mvPrice").focus();
+      return;
+    }
     const note=type==="RETRAIT_STOCK"?"à remettre à la caisse du saloon":$("mvNote").value.trim();
     if((!isOther&&!resource)||qty<=0){toast("Indique une ressource et une quantité valide.");return;}
     if(isOther&&!note){toast("Pour « Autre », indique obligatoirement le motif dans la note.");$("mvNote").focus();return;}
@@ -4020,6 +4032,7 @@ $('navigationSave').addEventListener('click',async()=>{
     if(!Object.hasOwn(recipeTypes,type)){$("newRecipeType").reportValidity();return;}
     try{
       let product=state.resources.find(r=>r.name.trim().toLowerCase()===name.toLowerCase());
+      if(product?.kind==="revente"){toast("Cet article est déjà un produit de revente.");return;}
       if(product&&recipe(product.id)){toast("Une recette portant ce nom existe déjà.");return;}
       if(!product){
         const {data,error}=await db.from("resources").insert({name,category:"produit",unit_price:price,stock:0,active:true}).select().single();
@@ -4243,8 +4256,8 @@ $('navigationSave').addEventListener('click',async()=>{
     $("supplierAddPlace").readOnly=!isNew;
     $("supplierAddResource").required=!isNew;
     const atPlace=state.suppliers.filter(s=>(s.place||"").trim()===(place||""));
-    const available=ingredientResources().filter(r=>isNew||!atPlace.some(s=>s.resourceId===r.id));
-    $("supplierAddResource").innerHTML=(isNew?'<option value="">Ajouter les ingrédients ensuite</option>':'<option value="">Choisir un ingrédient…</option>')+
+    const available=supplierResources().filter(r=>isNew||!atPlace.some(s=>s.resourceId===r.id));
+    $("supplierAddResource").innerHTML=(isNew?'<option value="">Ajouter les produits ensuite</option>':'<option value="">Choisir un produit…</option>')+
       available.map(r=>`<option value="${esc(r.id)}">${esc(resourceNameText(r.name))}</option>`).join("")+(isAdmin?'<option value="__new__">＋ Nouvel ingrédient…</option>':"");
     $("supplierNewResourceField").hidden=true;$("supplierNewResourceName").value="";$("supplierNewResourceName").required=false;
     const contact=atPlace.find(s=>s.name||s.telegram);
@@ -4325,7 +4338,7 @@ $('navigationSave').addEventListener('click',async()=>{
     if(isNew&&supplierPlaceNames().some(p=>p.toLocaleLowerCase("fr-FR")===place.toLocaleLowerCase("fr-FR"))){fail("Ce lieu existe déjà. Utilise son bouton +.");return;}
     if(!isNew&&!resourceId){fail("Choisis un ingrédient.");return;}
     if(createResource&&(!isAdmin||!resourceName)){fail("Indique le nom du nouvel ingrédient (administrateur uniquement).");return;}
-    if(resourceId&&!createResource&&!ingredientResources().some(r=>r.id===resourceId)){fail("Cet ingrédient n’est plus disponible.");return;}
+    if(resourceId&&!createResource&&!supplierResources().some(r=>r.id===resourceId)){fail("Cet ingrédient n’est plus disponible.");return;}
     const drafts=supplierDrafts();
     dialog.dataset.saving="1";$("supplierAddConfirm").disabled=true;$("supplierAddCancel").disabled=true;
     try{

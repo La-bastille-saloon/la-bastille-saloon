@@ -160,3 +160,5 @@ Conséquences :
 - Fabrication par fournées de 2 unités. Les ingrédients sont saisis par fournée. Le registre déduit cette quantité une fois par fournée, ajoute 2 produits et calcule le coût unitaire en divisant le coût de fabrication par 2. Les nouvelles ventes et les nouveaux retraits enregistrent leur coût unitaire.
 
 - Une préparation peut entrer dans une autre recette via « Préparations utilisées ». La fabrication déduit les unités préparées du stock et valorise leur coût par unité. Les dépendances circulaires et le retrait d’une préparation utilisée sont bloqués.
+
+- Les alcools finis de la Distillerie sont des produits de revente. Ils restent dans les fournisseurs, l’inventaire et les ventes. L’Alcool pur reste un ingrédient. La vente au comptoir demande un tarif renseigné.
