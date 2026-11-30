@@ -172,3 +172,11 @@ Conséquences :
 - Le tableau des prix de vente a été retiré du tableau de bord.
 
 - Les menus sont un type de recette. Le Menu Patriote utilise cinq préparations existantes. Les menus suivent le rendement de deux unités par fournée et sont éditables dans Recettes.
+
+
+## 30 novembre 2026 — Audit des coûts et tarifs
+
+- Audit du registre partagé (87 ressources, 33 recettes actives, 69 fiches fournisseurs). Correction du coût du porc de 0,06 à 0,15 $, conformément au tarif Emerald Ranch, dans Supabase (version 27). Ribs frites : 0,36 $ par fournée ; Menu Patriote : 0,535 $ exact par fournée (0,54 $ affiché), 0,2675 $ par unité (0,27 $ affiché).
+- Conservation des demi-centimes lors des calculs de préparations imbriquées et affichage de leur valeur exacte dans Recettes. L'inventaire et le tableau de bord valorisent les produits fabriqués au coût unitaire calculé ; les anciens retraits sans coût mémorisé utilisent un coût unitaire et non celui d'une fournée.
+- Les prix de référence des ressources sont synchronisés avec le moins cher des fournisseurs actifs ayant un tarif renseigné après ajout, modification ou suppression. Les tarifs fournisseurs non renseignés restent vides. Les commandes conservent le tarif du fournisseur choisi.
+- Vérification après correction : aucun écart entre prix de référence et tarif fournisseur minimal connu ; recalcul des 33 recettes et contrôle de syntaxe du script HTML. Eau sans prix (3 recettes concernées), café générique sans prix (inutilisé), tarifs de vente non renseignés. Aucun test navigateur authentifié effectué lors de cet audit. Aucun site médical modifié.
