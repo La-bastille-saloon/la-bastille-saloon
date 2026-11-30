@@ -1957,7 +1957,7 @@ body.locked .app, .app[hidden], .bastille-gate[hidden], .bastille-gate [hidden] 
 
     <section id="inventory" class="view">
       <div class="card">
-        <h3 class="section-title">Inventaire du stock <small>quantités et prix modifiables</small></h3>
+        <h3 class="section-title">Inventaire du stock <small class="admin-only">quantités et prix modifiables</small></h3>
         <div class="card-body">
           <div class="inventory-summary">
             <span class="pill gold" id="inventoryCount">0 ressources</span>
@@ -1970,10 +1970,10 @@ body.locked .app, .app[hidden], .bastille-gate[hidden], .bastille-gate [hidden] 
             </table>
           </div>
           <div class="form-actions">
-            <button class="btn" id="saveInventory">Enregistrer les modifications</button>
+            <button class="btn admin-only" id="saveInventory" type="button">Enregistrer les modifications</button>
             <button class="btn secondary" onclick="window.print()">Imprimer l'inventaire</button>
           </div>
-          <p class="hint">Les corrections faites ici modifient directement le stock. Pour garder une trace, utilise plutôt « Entrées / sorties ».</p>
+          <p class="hint admin-only">Les corrections faites ici modifient directement le stock. Pour garder une trace, utilise plutôt « Entrées / sorties ».</p>
         </div>
       </div>
     </section>
@@ -2995,7 +2995,16 @@ $('navigationSave').addEventListener('click',async()=>{
   function renderInventory(){
     const inventoryResources=inventoryStockResources();
     $("inventoryBody").innerHTML=groupedRecipes(inventoryResources,stockType,r=>r.name,
-      (label,rows)=>groupHeading(label,5)+rows.map(r=>`<tr class="${num(r.stock)<=0?"stock-low":""}" data-id="${esc(r.id)}"><td class="resource-name">${esc(resourceNameText(r.name))}</td><td><input class="inv-stock" type="number" min="0" step="0.01" value="${num(r.stock)}"></td><td><div class="currency-input"><input class="inv-price" type="number" min="0" step="0.01" value="${num(r.unitPrice).toFixed(2)}"></div></td><td class="money">${money(num(r.stock)*num(r.unitPrice))}</td><td>${num(r.stock)<=0?'<span class="pill red">Épuisé</span>':num(r.stock)<=5?'<span class="pill red">Faible</span>':'<span class="pill green">Disponible</span>'}</td></tr>`).join(""),stockGroupList);
+      (label,rows)=>groupHeading(label,5)+rows.map(r=>{
+        const stock=num(r.stock),price=num(r.unitPrice);
+        const stockCell=isAdmin ? `<input class="inv-stock" type="number" min="0" step="0.01" value="${stock}">` : stock;
+        const priceCell=isAdmin ? `<div class="currency-input"><input class="inv-price" type="number" min="0" step="0.01" value="${price.toFixed(2)}"></div>` : money(price);
+        const status=stock<=0?'<span class="pill red">Épuisé</span>':stock<=5?'<span class="pill red">Faible</span>':'<span class="pill green">Disponible</span>';
+        return `<tr class="${stock<=0?"stock-low":""}" data-id="${esc(r.id)}">
+          <td class="resource-name">${esc(resourceNameText(r.name))}</td><td>${stockCell}</td><td>${priceCell}</td>
+          <td class="money">${money(stock*price)}</td><td>${status}</td>
+        </tr>`;
+      }).join(""),stockGroupList);
     $("inventoryCount").textContent=inventoryResources.length+" ressources";
     $("inventoryValue").textContent="Valeur : "+money(inventoryResources.reduce((sum,r)=>sum+num(r.stock)*num(r.unitPrice),0));
   }
@@ -3912,6 +3921,7 @@ $('navigationSave').addEventListener('click',async()=>{
   });
 
   $("saveInventory").addEventListener("click",async()=>{
+    if(!isAdmin)return;
     try{
       setSync("Enregistrement…","busy");
       const jobs=[];
@@ -4533,6 +4543,7 @@ $('navigationSave').addEventListener('click',async()=>{
     $("supplierEditActions").hidden=!isAdmin;
     if(!isAdmin){
       renderDashboardFinances();
+      renderInventory();
       renderSuppliers();
       if($("supplierAddDialog").open)$("supplierAddDialog").close();
     }

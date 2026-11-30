@@ -115,6 +115,29 @@ begin
       where next.ord > jsonb_array_length(previous.tables->'movements')
         and next.row->>'actor_name' is distinct from member.display_name
     ) then raise exception 'Historique du registre protégé.'; end if;
+    if p_tables->'resources' is distinct from previous.tables->'resources' and exists (
+      with stock_movements as (
+        select entry->>'resource_id' as resource_id,
+          sum(((entry->'details'->>'stock_after')::numeric)-((entry->'details'->>'stock_before')::numeric)) as quantity
+        from jsonb_array_elements(p_tables->'movements') with ordinality as m(entry,ord)
+        where ord > jsonb_array_length(previous.tables->'movements')
+          and jsonb_typeof(entry->'details'->'stock_before')='number'
+          and jsonb_typeof(entry->'details'->'stock_after')='number'
+          and jsonb_typeof(entry->'quantity_delta')='number'
+          and abs((entry->'details'->>'stock_after')::numeric-(entry->'details'->>'stock_before')::numeric-(entry->>'quantity_delta')::numeric) <= 0.000000001
+        group by 1
+      )
+      select 1
+      from jsonb_array_elements(p_tables->'resources') with ordinality as updated(item,ord)
+      cross join lateral (select previous.tables->'resources'->((updated.ord-1)::integer) as item) as original
+      left join stock_movements m on m.resource_id=updated.item->>'id'
+      where updated.item->'stock' is distinct from original.item->'stock'
+        and case when jsonb_typeof(updated.item->'stock') is distinct from 'number'
+                    or jsonb_typeof(original.item->'stock') is distinct from 'number' then true
+          else (updated.item->>'stock')::numeric < 0 or
+            abs((updated.item->>'stock')::numeric-(original.item->>'stock')::numeric-coalesce(m.quantity,0)) > 0.000000001
+        end
+    ) then raise exception 'Les corrections directes d’inventaire sont réservées à la direction.'; end if;
     if exists (
       select 1 from jsonb_array_elements(previous.tables->'bureau_messages') old(row)
       where old.row->>'author_id' is distinct from member.id::text

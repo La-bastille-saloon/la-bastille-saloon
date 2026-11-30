@@ -166,3 +166,5 @@ Conséquences :
 - Les cinq cartes financières du tableau de bord sont affichées pour le Patron et les Co-patrons uniquement.
 
 - Recettes est réservée à la direction. Fournisseurs est consultable par tous les membres autorisés, avec modification réservée au Patron et aux Co-patrons.
+
+- L’inventaire est consultable par toute l’équipe. La direction seule peut corriger les stocks et les prix à la main. Le stock continue à évoluer avec les mouvements enregistrés.
