@@ -517,17 +517,28 @@ window.openLocalRegister = function (remote) {
     queue_recipe_missing_with_suppliers(t,p) {
       const recipe=find(t.recipes,p.p_recipe_id);
       if (!recipe?.active || !Number.isSafeInteger(p.p_quantity) || p.p_quantity<1) throw new Error("Indique un nombre entier de fournées.");
+      const activeRecipeIds=new Set(t.recipes.filter(item=>item.active).map(item=>item.id));
+      const planned=new Map(t.fabrication_plans.filter(plan=>activeRecipeIds.has(plan.recipe_id))
+        .map(plan=>[plan.recipe_id,plan.quantity]));
+      planned.set(recipe.id,p.p_quantity);
+      const needs=new Map();
+      for (const row of t.recipe_ingredients) {
+        const batches=planned.get(row.recipe_id);
+        if (batches>0) needs.set(row.ingredient_resource_id,
+          (needs.get(row.ingredient_resource_id)??0)+row.quantity*batches);
+      }
       let added=0;
       for (const row of ingredientsFor(t,recipe.id)) {
         const id=row.ingredient_resource_id;
         if (recipeForProduct(t,id)) continue;
-        const pending=t.orders.filter(item=>item.resource_id===id && item.status!=="livre").reduce((sum,item)=>sum+item.quantity,0);
-        const quantity=row.quantity*p.p_quantity-(find(t.resources,id)?.stock??0)-pending;
+        const pending=t.orders.filter(item=>item.resource_id===id &&
+          (item.status==="a_commander" || item.status==="en_cours")).reduce((sum,item)=>sum+item.quantity,0);
+        const quantity=(needs.get(id)??0)-stockQuantity(t,id)-pending;
         if (quantity<=0) continue;
         order(t,{p_resource_id:id,p_supplier_id:p.p_supplier_choices[id],p_quantity:quantity},"a_commander");
         added++;
       }
-      if (added) put(t.fabrication_plans,"recipe_id",recipe.id,{quantity:p.p_quantity});
+      put(t.fabrication_plans,"recipe_id",recipe.id,{quantity:p.p_quantity});
       return added;
     },
     set_pharmacy_quantity(t,p) {

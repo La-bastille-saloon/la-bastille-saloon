@@ -219,3 +219,4 @@ Conséquences :
 - La carte et sa gestion affichent « Comptoir » pour les achats en autonomie et « À la carte » pour les commandes auprès du personnel.
 - Recettes utilise des fiches dépliables par type. Chaque fiche présente sa composition, ses coûts par fournée et par unité et permet d’ajouter ou de retirer ingrédients et préparations. L’enregistrement concerne une recette et conserve les brouillons des autres fiches.
 - L’Historique masque la référence technique des ventes directes dans la note affichée. La référence enregistrée sert à reconnaître une validation de paiement déjà traitée.
+- Les Cuisines cumule les ingrédients communs aux recettes planifiées avant de déduire le stock et les commandes ouvertes. La quantité saisie correspond à des fournées de deux portions.
