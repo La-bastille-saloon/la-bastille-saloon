@@ -1665,6 +1665,7 @@ tr.recipe-group-heading > th{text-align:left;background:#4f251c;color:#f8e8c9;fo
 <style>
 body.locked {overflow:hidden}
 #dashboardFinances[hidden], body:not(.is-admin) #dashboardFinances {display:none!important}
+#cashMovementCard[hidden], body:not(.is-admin) #cashMovementCard {display:none!important}
 #supplierEditActions[hidden], body:not(.is-admin) #supplierEditActions {display:none!important}
 body.locked .app, .app[hidden], .bastille-gate[hidden], .bastille-gate [hidden] {display:none!important}
 .bastille-gate {
@@ -2063,7 +2064,7 @@ body.locked .app, .app[hidden], .bastille-gate[hidden], .bastille-gate [hidden] 
           </div>
         </div>
 
-        <div class="card">
+        <div class="card admin-only" id="cashMovementCard" hidden>
           <h3 class="section-title">Mouvement de caisse <small>sans modifier le stock</small></h3>
           <div class="card-body">
             <div class="muted" style="font-size:13px;margin-bottom:12px">Caisse actuelle</div>
@@ -3006,7 +3007,7 @@ $('navigationSave').addEventListener('click',async()=>{
     renderOrders();
     renderSaintOrdersOverview();
     renderDashboardFinances();
-    $("cashBig").textContent=money(state.cash);
+    $("cashBig").textContent=isAdmin?money(state.cash):"";
     const low=[...inventoryStockResources()]
       .filter(r=>r.kind!=="plat" || state.recipes.some(rc=>rc.productId===r.id && rc.quickStock!==false))
       .sort((a,b)=>num(a.stock)-num(b.stock))
@@ -3965,7 +3966,7 @@ $('navigationSave').addEventListener('click',async()=>{
   });
   $("resetMovement").addEventListener("click",()=>{$("movementForm").reset();$("mvDate").value=todayISO();fillMovementResources();calcMovementTotal();toast("Zone de saisie réinitialisée.");});
   $("cashForm").addEventListener("submit",async e=>{
-    e.preventDefault();const type=$("cashType").value,amount=num($("cashAmount").value);if(amount<=0)return;const delta=type==="CAISSE_ENTREE"?amount:-amount;
+    e.preventDefault();if(!isAdmin){toast("Action réservée au Patron et aux Co-patrons.");return;}const type=$("cashType").value,amount=num($("cashAmount").value);if(amount<=0)return;const delta=type==="CAISSE_ENTREE"?amount:-amount;
     try{const {error}=await db.rpc("apply_movement",{p_resource_id:null,p_quantity_delta:0,p_unit_price:null,p_cash_delta:delta,p_movement_type:type,p_note:$("cashNote").value.trim()||null,p_effective_date:todayISO()});if(error)throw error;$("cashForm").reset();await loadLocalState();toast("Mouvement de caisse enregistré.");}catch(err){dbError(err);}
   });
   $("orderCraftButton").addEventListener("click",async()=>{
@@ -4602,6 +4603,8 @@ $('navigationSave').addEventListener('click',async()=>{
     isAdmin = account.admin(profile);
     localAuthorId = profile?.id ?? null;
     document.body.classList.toggle("is-admin",isAdmin);
+    $("cashMovementCard").hidden=!isAdmin;
+    if(!isAdmin){$("cashBig").textContent="";$("cashForm").reset();}
     $("supplierEditActions").hidden=!isAdmin;
     if(!isAdmin){
       renderDashboardFinances();
