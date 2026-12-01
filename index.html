@@ -1736,7 +1736,7 @@ body.locked .app, .app[hidden], .bastille-gate[hidden], .bastille-gate [hidden] 
       <button data-view="inventory"><span class="ico">▦</span>Inventaire</button>
       <button data-view="pharmacy"><span class="ico">◇</span>Comptoir</button>
       <button data-view="saloonMenu"><span class="ico" aria-hidden="true">❦</span>La Carte</button>
-      <button data-view="movements"><span class="ico">⇄</span>Entrées / sorties</button>
+      <button data-view="movements"><span class="ico">⇄</span>Vente</button>
       <button data-view="debts"><span class="ico">▧</span>Ardoise des impayés</button>
       <button data-view="craft"><span class="ico">⚒︎</span>Préparation</button>
       <button data-view="suppliers"><span class="ico">☏</span>Fournisseurs</button>
@@ -1925,7 +1925,7 @@ body.locked .app, .app[hidden], .bastille-gate[hidden], .bastille-gate [hidden] 
         <div class="card-body">
           <p class="muted" style="margin-top:0">Accès direct aux opérations les plus fréquentes du saloon.</p>
           <div class="quick-actions">
-            <button class="btn" data-goto="movements">Nouvelle entrée / sortie</button>
+            <button class="btn" data-goto="movements">Nouvelle vente</button>
             <button class="btn good" data-goto="craft">Préparer une recette</button>
             <button class="btn secondary" data-goto="inventory">Voir l'inventaire</button>
             <button class="btn ghost" data-goto="suppliers">Voir les fournisseurs</button>
@@ -1952,7 +1952,7 @@ body.locked .app, .app[hidden], .bastille-gate[hidden], .bastille-gate [hidden] 
             <button class="btn admin-only" id="saveInventory" type="button">Enregistrer les modifications</button>
             <button class="btn secondary" onclick="window.print()">Imprimer l'inventaire</button>
           </div>
-          <p class="hint admin-only">Les corrections faites ici modifient directement le stock. Pour garder une trace, utilise plutôt « Entrées / sorties ».</p>
+          <p class="hint admin-only">Les corrections faites ici modifient directement le stock. Pour garder une trace, utilise plutôt « Vente ».</p>
         </div>
       </div>
     </section>
@@ -2034,7 +2034,7 @@ body.locked .app, .app[hidden], .bastille-gate[hidden], .bastille-gate [hidden] 
     <section id="movements" class="view">
       <div class="grid two">
         <div class="card">
-          <h3 class="section-title">Entrée / sortie de stock</h3>
+          <h3 class="section-title">Vente</h3>
           <div class="card-body">
             <form id="movementForm">
               <div class="form-grid">
