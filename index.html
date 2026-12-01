@@ -1973,7 +1973,11 @@ body.locked .app, .app[hidden], .bastille-gate[hidden], .bastille-gate [hidden] 
           <form id="saloonMenuForm" class="saloon-menu-form">
             <div class="field"><label for="saloonMenuName">Article</label><select id="saloonMenuName" required><option value="" disabled selected>Choisir un article</option></select></div>
             <div class="field"><label for="saloonMenuCategory">Catégorie</label><select id="saloonMenuCategory" required></select></div>
-            <div class="field"><label for="saloonMenuPrice">Prix à la carte ($)</label><input id="saloonMenuPrice" type="number" inputmode="decimal" min="0" step="0.01"></div>
+            <div class="field">
+              <label for="saloonMenuPrice">Prix à la carte ($)</label>
+              <input id="saloonMenuPrice" type="number" inputmode="decimal" min="0" step="0.01" aria-describedby="saloonMenuUnitCost">
+              <p id="saloonMenuUnitCost" class="hint" role="status" hidden></p>
+            </div>
             <div class="field"><label for="saloonMenuDirectPrice">Vente directe ($)</label><input id="saloonMenuDirectPrice" type="number" inputmode="decimal" min="0" step="0.01"></div>
             <div class="form-actions">
               <button id="saloonMenuSave" class="btn" type="submit">Ajouter à la carte</button>
@@ -2419,8 +2423,8 @@ body.locked .app, .app[hidden], .bastille-gate[hidden], .bastille-gate [hidden] 
 
 <script src="https://cdn.jsdelivr.net/npm/@supabase/supabase-js@2.119.2"></script>
 <script src="bastille-auth.js?v=1"></script>
-<script src="local-register.js?v=carte-articles"></script>
-<script src="saloon-menu.js?v=2"></script>
+<script src="local-register.js?v=carte-cout"></script>
+<script src="saloon-menu.js?v=3"></script>
 <script>
 (async function(){
   if (!window.supabase) {
@@ -2625,7 +2629,7 @@ $('navigationSave').addEventListener('click',async()=>{
 });
 
   const adminViews = ["staff","settings","recipes","manageSaloonMenu"];
-  const saloonMenu = window.openSaloonMenu({db, canEdit:()=>isAdmin, money, esc, toast});
+  const saloonMenu = window.openSaloonMenu({db, canEdit:()=>isAdmin, money, costDetail, esc, toast});
 
   function setView(id){
     if (adminViews.includes(id) && !isAdmin) id="dashboard";

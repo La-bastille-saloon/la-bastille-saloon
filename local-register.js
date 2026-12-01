@@ -24,19 +24,21 @@ function saloonMenuItem(item) {
   return {id, name, category, price, direct_price, ...(typeof source_id === "string" && source_id ? {source_id} : {})};
 }
 
-function saloonMenuCatalog(tables) {
+function saloonMenuCatalog(tables, recipeUnitCost) {
   const normalize = value => String(value??"").normalize("NFD").replace(/\p{M}/gu,"").toLowerCase();
   const isPureAlcohol = value => /\balcool[\s-]+pur\b/.test(normalize(value));
   const resources = new Map(tables.resources.filter(resource=>resource.active).map(resource=>[resource.id,resource]));
   const catalog = new Map();
-  const add = (key,id,name,category,group) => {
-    if (name && !isPureAlcohol(name) && !catalog.has(key)) catalog.set(key,{id,name,category,group});
+  const add = (key,id,name,category,group,unit_cost=null) => {
+    if (name && !isPureAlcohol(name) && !catalog.has(key)) catalog.set(key,{id,name,category,group,unit_cost});
   };
   for (const recipe of tables.recipes.filter(recipe=>recipe.active)) {
     const name = resources.get(recipe.product_resource_id)?.name ||
       String(recipe.name??"").replace(/^(?:__NON_PHARMACY__:|__NO_QUICK_STOCK__:)+/,"");
     const category = window.saloonMenuCategories.includes(recipe.recipe_type) ? recipe.recipe_type : "autre";
-    add(recipe.product_resource_id||recipe.id,"recipe:"+recipe.id,name,category,"Recettes");
+    const productId = recipe.product_resource_id;
+    add(productId||recipe.id,"recipe:"+recipe.id,name,category,"Recettes",
+      productId ? recipeUnitCost?.(productId) : null);
   }
   const distillery = new Set();
   const tobacco = new Set();
@@ -256,7 +258,7 @@ window.openLocalRegister = function (remote) {
   })));
   const queries = {
     get_saloon_menu:t=>t.cabinet_state[0].menu_items??[],
-    get_saloon_menu_catalog:saloonMenuCatalog,
+    get_saloon_menu_catalog:t=>saloonMenuCatalog(t,productId=>ingredientCost(t,productId)),
     get_fabrication_plans:t=>t.fabrication_plans,
     get_orders_v2:t=>t.orders,
     get_recipe_pricing:prices,

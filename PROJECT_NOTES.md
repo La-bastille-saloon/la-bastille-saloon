@@ -195,3 +195,4 @@ Conséquences :
 - « La Carte » affiche les articles par catégorie, avec un prix à la carte et un prix de vente directe. Le Patron et les Co-patrons peuvent les ajouter, les modifier et les retirer depuis « Gestion de la carte », au bas de la navigation.
 - La carte est enregistrée dans les réglages partagés du registre et incluse dans les sauvegardes. Une sauvegarde antérieure reste importable.
 - Dans « Gestion de la carte », la liste Article reprend les recettes actives, les alcools de la Distillerie (hors alcool pur) et les articles de tabac et de pipe. La catégorie est proposée à la sélection. Les anciens articles restent modifiables.
+- La gestion de la carte affiche le coût de fabrication par unité sous le tarif, calculé comme dans Recettes avec les préparations imbriquées. Ce coût reste dans le formulaire de gestion.

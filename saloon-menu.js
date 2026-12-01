@@ -1,11 +1,12 @@
 "use strict";
 
-window.openSaloonMenu = function ({db, canEdit, money, esc, toast}) {
+window.openSaloonMenu = function ({db, canEdit, money, costDetail, esc, toast}) {
   const byId = id => document.getElementById(id);
   const form = byId("saloonMenuForm");
   const article = byId("saloonMenuName");
   const category = byId("saloonMenuCategory");
   const price = byId("saloonMenuPrice");
+  const unitCostHint = byId("saloonMenuUnitCost");
   const directPrice = byId("saloonMenuDirectPrice");
   const save = byId("saloonMenuSave");
   const cancel = byId("saloonMenuCancel");
@@ -26,6 +27,19 @@ window.openSaloonMenu = function ({db, canEdit, money, esc, toast}) {
   const formatPrice = cents => cents === null ? "—" : money(cents / 100);
   const cents = input => input.value === "" ? null : Math.round(input.valueAsNumber * 100);
 
+  function renderUnitCost(choice) {
+    unitCostHint.hidden = !article.value;
+    unitCostHint.textContent = "";
+    if (!article.value) return;
+    if (Number.isFinite(choice?.unit_cost)) {
+      unitCostHint.textContent = `Coût de fabrication par unité : ${money(choice.unit_cost)}${costDetail(choice.unit_cost)}`;
+    } else {
+      unitCostHint.textContent = choice && choice.group !== "Recettes"
+        ? "Article acheté pour la revente."
+        : "Coût de fabrication indisponible.";
+    }
+  }
+
   function renderArticles(selection=article.value) {
     const choices = catalog.slice();
     const edited = entries.find(item=>item.id===editingId);
@@ -43,6 +57,7 @@ window.openSaloonMenu = function ({db, canEdit, money, esc, toast}) {
       article.append(options);
     }
     if (choices.some(item=>item.id===selection)) article.value = selection;
+    renderUnitCost(catalog.find(item=>item.id===article.value));
   }
 
   function resetForm() {
@@ -135,6 +150,7 @@ window.openSaloonMenu = function ({db, canEdit, money, esc, toast}) {
   article.addEventListener("change",()=>{
     const choice = catalog.find(item=>item.id===article.value);
     if (choice) category.value = choice.category;
+    renderUnitCost(choice);
   });
 
   form.addEventListener("submit",event=>{
