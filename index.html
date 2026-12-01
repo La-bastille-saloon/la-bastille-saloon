@@ -1666,6 +1666,7 @@ tr.recipe-group-heading > th{text-align:left;background:#4f251c;color:#f8e8c9;fo
 body.locked {overflow:hidden}
 #dashboardFinances[hidden], body:not(.is-admin) #dashboardFinances {display:none!important}
 #cashMovementCard[hidden], body:not(.is-admin) #cashMovementCard {display:none!important}
+#legacySaleCard[hidden], body:not(.is-admin) #legacySaleCard {display:none!important}
 #supplierEditActions[hidden], body:not(.is-admin) #supplierEditActions {display:none!important}
 body.locked .app, .app[hidden], .bastille-gate[hidden], .bastille-gate [hidden] {display:none!important}
 .bastille-gate {
@@ -2057,7 +2058,7 @@ body.locked .app, .app[hidden], .bastille-gate[hidden], .bastille-gate [hidden] 
         </div>
       </div>
       <div class="grid two">
-        <div class="card">
+        <div class="card admin-only" id="legacySaleCard" hidden>
           <h3 class="section-title">Vente</h3>
           <div class="card-body">
             <form id="movementForm">
@@ -3975,7 +3976,7 @@ $('navigationSave').addEventListener('click',async()=>{
     const isOther=$("mvResource").value==="__OTHER__";
     const resource=isOther?null:res($("mvResource").value);
     const type=$("mvType").value,qty=num($("mvQty").value);
-    if(!["RETRAIT_STOCK","ACHAT","VENTE"].includes(type)||(!isAdmin&&type!=="RETRAIT_STOCK")){toast("Cette opération est réservée à la direction.");return;}
+    if(!isAdmin||!["RETRAIT_STOCK","ACHAT","VENTE"].includes(type)){toast("Cette opération est réservée à la direction.");return;}
     const price=num($("mvPrice").value),total=qty*price;
     if(type==="VENTE" && resource?.kind==="revente" && price<=0){
       toast("Indique le prix de vente de ce produit.");
@@ -4640,6 +4641,8 @@ $('navigationSave').addEventListener('click',async()=>{
     localAuthorId = profile?.id ?? null;
     document.body.classList.toggle("is-admin",isAdmin);
     $("cashMovementCard").hidden=!isAdmin;
+    $("legacySaleCard").hidden=!isAdmin;
+    if(!isAdmin)$("movementForm").reset();
     if(!isAdmin){$("cashBig").textContent="";$("cashForm").reset();}
     $("supplierEditActions").hidden=!isAdmin;
     if(!isAdmin){
