@@ -455,6 +455,41 @@ window.openLocalRegister = function (remote) {
       t.recipe_ingredients=t.recipe_ingredients.filter(row=>row.recipe_id!==id).concat(rows);
       return mutations.reset_fabrication_plan(t,{p_recipe_id:id});
     },
+    save_recipe_sheet(t,{id,previous,next}) {
+      const recipe=find(t.recipes,id);
+      const product=recipe&&find(t.resources,recipe.product_resource_id);
+      if (!recipe?.active || !product) throw new Error("Recette introuvable.");
+      const nameKey=value=>String(value??"").trim().toLocaleUpperCase("fr-FR");
+      const typeKey=value=>Object.hasOwn(window.bastilleRecipeTypes,value)?value:"autre";
+      const sameIngredients=(a,b)=>Object.keys(a).length===Object.keys(b).length &&
+        Object.entries(a).every(([key,quantity])=>quantity===b[key]);
+      const currentIngredients=Object.fromEntries(ingredientsFor(t,id)
+        .filter(row=>row.quantity>0).map(row=>[row.ingredient_resource_id,row.quantity]));
+      const currentName=nameKey(product.name);
+      const currentType=typeKey(recipe.recipe_type);
+      const previousIngredients=Object.fromEntries(Object.entries(previous.ingredients).filter(([,n])=>n>0));
+      if (currentName!==nameKey(previous.name) || currentType!==typeKey(previous.type) ||
+          !sameIngredients(currentIngredients,previousIngredients)) {
+        throw new Error("Cette recette a changé depuis son ouverture. Actualise le registre pour reprendre la dernière version.");
+      }
+      const name=nameKey(next.name);
+      if (!name || !Object.hasOwn(window.bastilleRecipeTypes,next.type)) throw new Error("Indique un nom et un type de recette.");
+      if (name!==currentName && t.resources.some(resource=>resource.id!==product.id && nameKey(resource.name)===name)) {
+        throw new Error("Un autre produit porte déjà ce nom.");
+      }
+      const changedIngredients=!sameIngredients(currentIngredients,next.ingredients);
+      if (changedIngredients) {
+        mutations.save_recipe_ingredients(t,{p_recipe_id:id,p_ingredients:Object.entries(next.ingredients)
+          .map(([ingredient_resource_id,quantity])=>({ingredient_resource_id,quantity}))});
+      }
+      if (name!==currentName) {
+        product.name=name;
+        const flags=recipe.name.match(/^(?:(?:__NON_PHARMACY__|__NO_QUICK_STOCK__):)*/)[0];
+        recipe.name=flags+name;
+      }
+      if (next.type!==currentType) recipe.recipe_type=next.type;
+      return changedIngredients||name!==currentName||next.type!==currentType;
+    },
     archive_recipe(t,{p_recipe_id:id}) {
       const recipe=find(t.recipes,id);
       if (!recipe?.active) throw new Error("Recette introuvable.");
