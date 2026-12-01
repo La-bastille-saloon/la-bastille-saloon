@@ -203,3 +203,5 @@ Conséquences :
 - La gestion de la carte retire les articles déjà ajoutés de la liste de sélection. Ils restent modifiables depuis leur ligne et redeviennent disponibles s’ils sont retirés.
 - Dans Fournisseurs, la direction peut renommer un produit. Le registre conserve son identifiant, ses tarifs, ses fournisseurs et son stock, puis actualise son nom dans les recettes et sur la carte.
 - La liste et le menu déroulant de Gestion de la carte regroupent les articles par type, puis par nom.
+
+- 2026-12-01 : le panneau « Mouvement de caisse » est masqué pour les grades hors direction (Patron et Co-patrons uniquement). La soumission du formulaire est également bloquée côté interface pour ces grades. Aucun changement de données ou de règles Supabase.
