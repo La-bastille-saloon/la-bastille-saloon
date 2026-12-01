@@ -2032,6 +2032,30 @@ body.locked .app, .app[hidden], .bastille-gate[hidden], .bastille-gate [hidden] 
     </section>
 
     <section id="movements" class="view">
+      <div class="card" id="directSaleCard" style="margin-bottom:16px">
+        <h3 class="section-title">Calculatrice de vente directe <small id="directSaleOwner"></small></h3>
+        <div class="card-body">
+          <div class="form-grid" style="grid-template-columns:minmax(0,2fr) minmax(75px,1fr) auto;align-items:end">
+            <div class="field"><label for="directSaleArticle">Article de la carte</label><select id="directSaleArticle"><option value="">Choisir un article</option></select></div>
+            <div class="field"><label for="directSaleQty">Quantité</label><input id="directSaleQty" type="number" min="1" step="1" value="1"></div>
+            <button type="button" class="btn" id="directSaleAdd">Ajouter</button>
+          </div>
+          <div style="overflow-x:auto;margin-top:14px">
+            <table><thead><tr><th>Article</th><th>Quantité</th><th>Prix unité</th><th>Total</th><th></th></tr></thead><tbody id="directSaleRows"></tbody></table>
+          </div>
+          <div class="grid two" style="margin-top:16px">
+            <div class="field"><label>Total à payer par le client</label><strong id="directSaleTotal" style="font-size:30px">0,00 $</strong></div>
+            <div class="field"><label>À reverser au saloon (coût)</label><strong id="directSaleReturn" style="font-size:30px">0,00 $</strong></div>
+          </div>
+          <div class="form-actions">
+            <button type="button" class="btn" id="directSaleValidate">Valider</button>
+            <button type="button" class="btn good" id="directSalePay" disabled>Payé</button>
+            <button type="button" class="btn secondary" id="directSaleReset">Reset</button>
+          </div>
+          <p id="directSaleStatus" class="hint" role="status" aria-live="polite"></p>
+          <p class="hint">Le paiement retire les articles du stock et du comptoir. Le montant à reverser est à remettre réellement au saloon ; il n'est pas ajouté automatiquement à la caisse.</p>
+        </div>
+      </div>
       <div class="grid two">
         <div class="card">
           <h3 class="section-title">Vente</h3>
@@ -2438,8 +2462,9 @@ body.locked .app, .app[hidden], .bastille-gate[hidden], .bastille-gate [hidden] 
 
 <script src="https://cdn.jsdelivr.net/npm/@supabase/supabase-js@2.119.2"></script>
 <script src="bastille-auth.js?v=1"></script>
-<script src="local-register.js?v=stock-comptoir-manuel-v2"></script>
+<script src="local-register.js?v=vente-calculatrice-v1"></script>
 <script src="saloon-menu.js?v=9"></script>
+<script src="direct-sale.js?v=1"></script>
 <script>
 (async function(){
   if (!window.supabase) {
@@ -2645,6 +2670,7 @@ $('navigationSave').addEventListener('click',async()=>{
 
   const adminViews = ["staff","settings","recipes","manageSaloonMenu"];
   const saloonMenu = window.openSaloonMenu({db, canEdit:()=>isAdmin, money, costDetail, esc, toast});
+  const directSale = window.openDirectSale({db,account,money,esc,onPaid:()=>loadLocalState(true,true)});
 
   function setView(id){
     if (adminViews.includes(id) && !isAdmin) id="dashboard";
@@ -2654,6 +2680,7 @@ $('navigationSave').addEventListener('click',async()=>{
     $("pageTitle").textContent=btn?btn.textContent.trim():defaults.settings.name;
     if(id==="staff")renderTeam();
     if(id==="pharmacy")loadPharmacy();
+    if(id==="movements")directSale.load();
     if(id==="saloonMenu"||id==="manageSaloonMenu")saloonMenu.load();
     if(id==="debts"){
       setDebtDefaults(false);
@@ -4606,6 +4633,7 @@ $('navigationSave').addEventListener('click',async()=>{
 
   async function showProfile(profile) {
     const unlocked = !!profile?.grade;
+    directSale.setProfile(unlocked?profile:null);
     const app = document.querySelector(".app");
     isAdmin = account.admin(profile);
     syncMovementTypes();

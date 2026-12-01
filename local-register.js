@@ -281,8 +281,36 @@ window.openLocalRegister = function (remote) {
     ...t.pricing.find(row=>row.product_resource_id===resource.id),
     product_resource_id:resource.id,product_name:resource.name,pharmacy_sellable:true,recipe_type:"alcool",resale:true
   })));
+  function directSaleCatalog(t) {
+    const catalog=saloonMenuCatalog(t,id=>ingredientCost(t,id));
+    return (t.cabinet_state[0].menu_items??[]).filter(entry=>entry.direct_price!==null).map(entry=>{
+      const choice=catalog.find(item=>window.saloonMenuMatchesArticle(entry,item));
+      const resourceId=choice?.id.startsWith("recipe:") ? find(t.recipes,choice.id.slice(7))?.product_resource_id : choice?.id.startsWith("resource:") ? choice.id.slice(9) : null;
+      const resource=find(t.resources,resourceId);
+      const cost=choice?.unit_cost??(resource?.unit_price>0?resource.unit_price:null);
+      return {id:entry.id,name:entry.name,category:entry.category,price:entry.direct_price,cost:Number.isFinite(cost)&&cost>=0?cost:null,resource_id:resource?.active?resourceId:null,stock:stockQuantity(t,resourceId)};
+    });
+  }
+  function directSaleQuote(t,lines) {
+    if(!Array.isArray(lines)||!lines.length||lines.length>100) throw new Error("Ajoute au moins un article à la vente.");
+    const catalog=directSaleCatalog(t), byResource=new Map(), seen=new Set();
+    const rows=lines.map(line=>{
+      const item=catalog.find(row=>row.id===line.id);
+      if(!item||!item.resource_id||item.cost===null) throw new Error("Article, stock ou coût indisponible sur la carte.");
+      if(seen.has(line.id)||!Number.isSafeInteger(line.quantity)||line.quantity<1||line.quantity>100000) throw new Error("Quantité de vente invalide.");
+      seen.add(line.id);
+      byResource.set(item.resource_id,(byResource.get(item.resource_id)||0)+line.quantity);
+      if(byResource.get(item.resource_id)>item.stock) throw new Error("Stock insuffisant : "+item.name+".");
+      return {id:item.id,resource_id:item.resource_id,name:item.name,quantity:line.quantity,price:item.price,cost:item.cost};
+    });
+    const total=rows.reduce((sum,row)=>sum+row.quantity*row.price,0);
+    const returnCents=Math.round((rows.reduce((sum,row)=>sum+row.quantity*row.cost,0)+Number.EPSILON)*100);
+    return {rows,total,returnCents,signature:JSON.stringify(rows.map(row=>[row.id,row.resource_id,row.quantity,row.price,row.cost]))};
+  }
   const queries = {
     get_saloon_menu:t=>t.cabinet_state[0].menu_items??[],
+    get_direct_sale_catalog:directSaleCatalog,
+    quote_direct_sale:(t,p)=>directSaleQuote(t,p.lines),
     get_saloon_menu_catalog:t=>saloonMenuCatalog(t,productId=>ingredientCost(t,productId)),
     get_fabrication_plans:t=>t.fabrication_plans,
     get_orders_v2:t=>t.orders,
@@ -344,6 +372,24 @@ window.openLocalRegister = function (remote) {
       const cabinet = t.cabinet_state[0];
       cabinet.menu_items = (cabinet.menu_items ?? []).filter(entry => entry.id !== id);
       return cabinet.menu_items;
+    },
+    pay_direct_sale(t,p) {
+      const member=remote?.profile();
+      if(remote&&!member?.grade) throw new Error("Connexion nécessaire.");
+      if(typeof p.sale_id!=="string"||!/^[-a-zA-Z0-9]{12,80}$/.test(p.sale_id)) throw new Error("Identifiant de vente invalide.");
+      const tag=" [vente:"+String(member?.id??"local")+":"+p.sale_id+"]";
+      const existing=t.movements.filter(row=>row.movement_type==="RETRAIT_STOCK"&&String(row.note||"").endsWith(tag));
+      if(existing.length) {
+        const rows=existing.map(row=>({name:find(t.resources,row.resource_id)?.name??"Article",quantity:-row.quantity_delta,price:Math.round(row.unit_price*100),cost:row.production_unit_cost}));
+        return {total:rows.reduce((sum,row)=>sum+row.quantity*row.price,0),returnCents:Math.round((rows.reduce((sum,row)=>sum+row.quantity*row.cost,0)+Number.EPSILON)*100),alreadyPaid:true,paidAt:existing[0].created_at};
+      }
+      const quote=directSaleQuote(t,p.lines);
+      if(quote.signature!==p.signature) throw new Error("Le tarif ou le coût a changé. Valide de nouveau le panier avant le paiement.");
+      for(const row of quote.rows) {
+        movement(t,{p_resource_id:row.resource_id,p_quantity_delta:-row.quantity,p_unit_price:row.price/100,p_cash_delta:0,p_movement_type:"RETRAIT_STOCK",p_note:"Vente directe payée · coût à reverser au saloon"+tag});
+        t.movements[t.movements.length-1].production_unit_cost=row.cost;
+      }
+      return {total:quote.total,returnCents:quote.returnCents,paidAt:t.movements[t.movements.length-quote.rows.length].created_at};
     },
     apply_movement:movement,
     create_order_v2:order,
