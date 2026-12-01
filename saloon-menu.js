@@ -86,17 +86,23 @@ window.openSaloonMenu = function ({db, canEdit, money, costDetail, esc, toast}) 
     sections.innerHTML = columns.filter(column=>column.groups.length).map(column => `
       <section class="saloon-menu-column" aria-labelledby="saloon-menu-${column.id}">
         <h3 id="saloon-menu-${column.id}">${column.title}</h3>
-        <table class="saloon-menu-prices" aria-labelledby="saloon-menu-${column.id}">
-          <thead><tr><th scope="col">Article</th><th scope="col">À la carte</th><th scope="col">Vente directe</th></tr></thead>
-          ${column.groups.map(({key,items}) => `
-            <tbody>
-              <tr class="saloon-menu-category"><th colspan="3" scope="rowgroup">${labels[key]}</th></tr>
+        <div class="saloon-menu-rate-labels" aria-hidden="true">
+          <span>À la carte</span><span>Vente directe</span>
+        </div>
+        ${column.groups.map(({key,items}) => `
+          <section class="saloon-menu-category" aria-labelledby="saloon-category-${key}">
+            <h4 id="saloon-category-${key}">${labels[key]}</h4>
+            <ul class="saloon-menu-items" role="list">
               ${items.map(item => `
-                <tr><th scope="row">${esc(item.name)}</th><td>${formatPrice(item.price)}</td><td>${formatPrice(item.direct_price)}</td></tr>
+                <li class="saloon-menu-item">
+                  <span class="saloon-menu-item-name">${esc(item.name)}</span>
+                  <span class="saloon-menu-rate"><span class="saloon-menu-reader-label">À la carte </span>${formatPrice(item.price)}</span>
+                  <span class="saloon-menu-rate"><span class="saloon-menu-reader-label">Vente directe </span>${formatPrice(item.direct_price)}</span>
+                </li>
               `).join("")}
-            </tbody>
-          `).join("")}
-        </table>
+            </ul>
+          </section>
+        `).join("")}
       </section>
     `).join("");
 

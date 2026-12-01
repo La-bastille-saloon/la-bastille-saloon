@@ -198,4 +198,4 @@ Conséquences :
 - La gestion de la carte affiche le coût de fabrication par unité sous le tarif, calculé comme dans Recettes avec les préparations imbriquées. Ce coût reste dans le formulaire de gestion.
 - La Carte est alignée sur le bandeau et la navigation. Les tableaux de tarifs restent dans leur colonne, avec deux colonnes de catégories sur écran large et une seule sur petit écran.
 - Pour les articles de revente, la gestion de la carte affiche le plus bas tarif fournisseur actif renseigné par unité, en se limitant à la Distillerie pour ses alcools. Les tarifs absents sont signalés dans le formulaire.
-- La Carte adopte une mise en page imprimée, avec les boissons, les alcools et le tabac à gauche et les menus, les entrées, les plats et les desserts à droite. Chaque colonne présente ses deux tarifs dans un seul tableau.
+- La Carte adopte une mise en page imprimée, avec les boissons, les alcools et le tabac à gauche et les menus, les entrées, les plats et les desserts à droite. Les articles sont présentés en listes, avec des pointillés menant aux deux tarifs.
