@@ -31,11 +31,13 @@ window.openSaloonMenu = function ({db, canEdit, money, costDetail, esc, toast}) 
     unitCostHint.hidden = !article.value;
     unitCostHint.textContent = "";
     if (!article.value) return;
+    const resale = choice && choice.group !== "Recettes";
     if (Number.isFinite(choice?.unit_cost)) {
-      unitCostHint.textContent = `Coût de fabrication par unité : ${money(choice.unit_cost)}${costDetail(choice.unit_cost)}`;
+      const label = resale ? "Prix d’achat fournisseur par unité" : "Coût de fabrication par unité";
+      unitCostHint.textContent = `${label} : ${money(choice.unit_cost)}${costDetail(choice.unit_cost)}`;
     } else {
-      unitCostHint.textContent = choice && choice.group !== "Recettes"
-        ? "Article acheté pour la revente."
+      unitCostHint.textContent = resale
+        ? "Prix fournisseur non renseigné."
         : "Coût de fabrication indisponible.";
     }
   }

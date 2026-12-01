@@ -40,20 +40,26 @@ function saloonMenuCatalog(tables, recipeUnitCost) {
     add(productId||recipe.id,"recipe:"+recipe.id,name,category,"Recettes",
       productId ? recipeUnitCost?.(productId) : null);
   }
-  const distillery = new Set();
-  const tobacco = new Set();
+  const supplierOffers = new Map();
   for (const supplier of tables.suppliers.filter(supplier=>supplier.active)) {
-    const place = normalize(supplier.location);
-    if (/\bdistillerie\b/.test(place)) distillery.add(supplier.resource_id);
-    if (/\btabac\b/.test(place)) tobacco.add(supplier.resource_id);
+    const offers = supplierOffers.get(supplier.resource_id) ?? [];
+    offers.push(supplier);
+    supplierOffers.set(supplier.resource_id,offers);
   }
+  const purchaseCost = offers => offers.reduce((lowest,{unit_price:price})=>{
+    if (!Number.isFinite(price) || price < 0) return lowest;
+    return lowest === null ? price : Math.min(lowest,price);
+  },null);
   for (const resource of resources.values()) {
     const name = normalize(resource.name);
-    if (distillery.has(resource.id) && (resource.category===window.bastilleAlcoholResale ||
+    const offers = supplierOffers.get(resource.id) ?? [];
+    const distillery = offers.filter(supplier=>/\bdistillerie\b/.test(normalize(supplier.location)));
+    if (distillery.length && (resource.category===window.bastilleAlcoholResale ||
         /\b(absinthe|biere|champagne|cognac|kirsch|rhum|vin|vodka|whisk(?:y|ey)|amaro|liqueur|eau-de-vie|gin|brandy|porto|tequila|cidre)\b/.test(name))) {
-      add(resource.id,"resource:"+resource.id,resource.name,"alcool","Alcools de la Distillerie");
-    } else if (tobacco.has(resource.id) || /\b(tabacs?|cigares?|cigarettes?|cigarillos?|pipes?|allumettes?)\b/.test(name)) {
-      add(resource.id,"resource:"+resource.id,resource.name,"tabac","Tabac et pipes");
+      add(resource.id,"resource:"+resource.id,resource.name,"alcool","Alcools de la Distillerie",purchaseCost(distillery));
+    } else if (offers.some(supplier=>/\btabac\b/.test(normalize(supplier.location))) ||
+        /\b(tabacs?|cigares?|cigarettes?|cigarillos?|pipes?|allumettes?)\b/.test(name)) {
+      add(resource.id,"resource:"+resource.id,resource.name,"tabac","Tabac et pipes",purchaseCost(offers));
     }
   }
   return [...catalog.values()];
