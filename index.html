@@ -2191,7 +2191,7 @@ body.locked .app, .app[hidden], .bastille-gate[hidden], .bastille-gate [hidden] 
           <div class="recipe-note" id="craftDescription">Sélectionne une recette pour afficher les ingrédients nécessaires.</div>
           <div class="table-wrap" style="margin-top:16px">
             <table>
-              <thead><tr><th>Ingrédient</th><th>Par fournée</th><th>Nécessaire</th><th>En stock</th><th>Disponibilité</th><th>À commander</th></tr></thead>
+              <thead><tr><th>Ingrédient</th><th>Par fournée</th><th>Pour cette recette</th><th>En stock</th><th>Disponibilité</th><th>À commander</th></tr></thead>
               <tbody id="craftBody"></tbody>
             </table>
           </div>
@@ -2447,7 +2447,7 @@ body.locked .app, .app[hidden], .bastille-gate[hidden], .bastille-gate [hidden] 
 
 <script src="https://cdn.jsdelivr.net/npm/@supabase/supabase-js@2.119.2"></script>
 <script src="bastille-auth.js?v=staff-remove-v2"></script>
-<script src="local-register.js?v=commandes-selection-multiple"></script>
+<script src="local-register.js?v=commandes-planification"></script>
 <script src="saloon-menu.js?v=10"></script>
 <script src="direct-sale.js?v=1"></script>
 <script>
@@ -3170,12 +3170,16 @@ $('navigationSave').addEventListener('click',async()=>{
     return num(state.fabricationPlans?.find(p=>p.recipeId===recipeId)?.quantity);
   }
 
-  function projectedIngredientNeed(resourceId,currentRecipeId,currentQty){
-    return state.recipes.reduce((total,rc)=>{
-      const saved=plannedRecipeQty(rc.dbId);
-      const planned=rc.dbId===currentRecipeId ? num(currentQty) : saved;
-      return total + num(rc.ingredients?.[resourceId]) * planned;
-    },0);
+  function plannedIngredientNeeds(resourceId,currentRecipeId){
+    return state.recipes.filter(rc=>rc.dbId!==currentRecipeId)
+      .map(rc=>({name:res(rc.productId)?.name||rc.productId,
+        quantity:num(rc.ingredients?.[resourceId])*plannedRecipeQty(rc.dbId)}))
+      .filter(row=>row.quantity>0);
+  }
+
+  function projectedIngredientNeed(resourceId,currentRecipeId,currentQty,otherNeeds=plannedIngredientNeeds(resourceId,currentRecipeId)){
+    const current=state.recipes.find(rc=>rc.dbId===currentRecipeId);
+    return otherNeeds.reduce((total,row)=>total+row.quantity,num(current?.ingredients?.[resourceId])*currentQty);
   }
 
   function requestedBatches(){
@@ -3204,17 +3208,22 @@ $('navigationSave').addEventListener('click',async()=>{
     const STOCK_BAR_MAX=200;
     $("craftBody").innerHTML=rows.map(([id,per])=>{
       const r=res(id),need=num(per)*qty,have=num(r?.stock),ordered=outstandingOrderQty(id);
-      const totalPlanned=projectedIngredientNeed(id,rc.dbId,qty);
+      const preparation=recipe(id);
+      const otherNeeds=preparation?[]:plannedIngredientNeeds(id,rc.dbId);
+      const totalPlanned=projectedIngredientNeed(id,rc.dbId,qty,otherNeeds);
       const stockMissing=Math.max(0,need-have);
       const missing=Math.max(0,totalPlanned-have-ordered);
       const ratio=Math.min(100,(have/STOCK_BAR_MAX)*100);
       if(stockMissing>0)allOk=false;
 
-      const preparation=recipe(id);
       const availability=preparation ? `${have} en stock · ${stockMissing} à préparer`
         : `${have} en stock · ${ordered} en commande · ${missing} à commander`;
 
       let orderCell=`<strong>${missing}</strong>`;
+      if(otherNeeds.length){
+        orderCell+=`<div class="hint">Besoin total : ${totalPlanned} (${need} pour cette recette
+          + ${otherNeeds.map(row=>`${row.quantity} pour ${esc(row.name)}`).join(" + ")})</div>`;
+      }
       if(preparation){
         orderCell=stockMissing>0
           ? `<button class="btn secondary" type="button" data-prepare-product="${esc(id)}">Voir la préparation</button>`

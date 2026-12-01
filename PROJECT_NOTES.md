@@ -222,3 +222,5 @@ Conséquences :
 - Les Cuisines cumule les ingrédients communs aux recettes planifiées avant de déduire le stock et les commandes ouvertes. La quantité saisie correspond à des fournées de deux portions.
 - Les Cuisines cumule les quantités sur une ligne « À commander » pour un même produit, fournisseur et tarif unitaire. Les commandes manuelles du tableau de bord gardent leur propre ligne.
 - Le tableau des commandes permet de sélectionner plusieurs commandes ouvertes à la fois avec les sélecteurs ronds et de les supprimer en une seule opération.
+- Les Cuisines distingue les quantités de la recette affichée du total à commander et indique quelles autres recettes planifiées contribuent au total d’un ingrédient.
+- La suppression de la dernière commande ouverte efface la planification des Cuisines pour que les anciennes fournées ne soient pas reprises dans le calcul suivant.
