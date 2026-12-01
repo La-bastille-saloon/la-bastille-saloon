@@ -102,6 +102,7 @@ window.openBastilleAccount = function () {
       }
     },
     team:()=>request("bastille_team"),
-    assign:(id,grade)=>request("bastille_assign",{p_id:id,p_grade:grade})
+    assign:(id,grade)=>request("bastille_assign",{p_id:id,p_grade:grade}),
+    removeMember:id=>request("bastille_remove",{p_id:id})
   };
 };

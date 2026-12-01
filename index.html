@@ -2464,7 +2464,7 @@ body.locked .app, .app[hidden], .bastille-gate[hidden], .bastille-gate [hidden] 
 <div class="toast" id="toast"></div>
 
 <script src="https://cdn.jsdelivr.net/npm/@supabase/supabase-js@2.119.2"></script>
-<script src="bastille-auth.js?v=1"></script>
+<script src="bastille-auth.js?v=staff-remove-v2"></script>
 <script src="local-register.js?v=vente-calculatrice-v1"></script>
 <script src="saloon-menu.js?v=9"></script>
 <script src="direct-sale.js?v=1"></script>
@@ -4795,7 +4795,21 @@ $('navigationSave').addEventListener('click',async()=>{
               status.textContent = error.message;
             } finally { select.disabled = false; }
           });
-          row.append(select);
+          const actions=document.createElement("div");
+          actions.style.cssText="display:flex;align-items:center;gap:8px;flex-wrap:wrap;justify-content:flex-end";
+          const remove=document.createElement("button");
+          remove.type="button";remove.className="btn danger";remove.textContent="Supprimer";
+          remove.setAttribute("aria-label","Supprimer "+member.display_name);
+          remove.addEventListener("click",async()=>{
+            if(!isAdmin||!window.confirm("Supprimer "+member.display_name+" du personnel ? Son accès sera révoqué, mais son historique sera conservé."))return;
+            remove.disabled=select.disabled=true;
+            try{
+              await account.removeMember(member.id);
+              await renderTeam();
+              status.textContent="Membre supprimé. Accès révoqué.";
+            }catch(error){status.textContent=error.message;remove.disabled=select.disabled=false;}
+          });
+          actions.append(select,remove);row.append(actions);
         } else {
           const grade = document.createElement("span");
           grade.textContent = account.labels[member.grade] ?? "En attente";
