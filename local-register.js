@@ -91,7 +91,7 @@ window.openLocalRegister = function (remote) {
     recipe_ingredients: {recipe_id:"", ingredient_resource_id:"", quantity:0},
     fabrication_plans: {recipe_id:"", quantity:0},
     suppliers: {id:"", resource_id:null, unit_price:null, supplier_name:null, telegram:null, location:null, active:true},
-    orders: {id:"", resource_id:"", supplier_id:"", resource_name:"", supplier_name:null, supplier_location:"", supplier_telegram:null, quantity:0, unit_price:0, total_price:0, delivery_fee:0, status:"", created_at:"", delivery_date:null, delivery_time:null, delivered_at:null},
+    orders: {id:"", resource_id:"", supplier_id:"", resource_name:"", supplier_name:null, supplier_location:"", supplier_telegram:null, quantity:0, unit_price:0, total_price:0, delivery_fee:0, status:"", origin:null, created_at:"", delivery_date:null, delivery_time:null, delivered_at:null},
     pricing: {product_resource_id:"", pharmacy_price:null, recommended_price:0, cabinet_return:0},
     pharmacy: {product_resource_id:"", pharmacy_quantity:0},
     movements: {id:"", resource_id:null, quantity_delta:0, unit_price:null, cash_delta:0, movement_type:"", production_unit_cost:null, note:null, effective_date:"", created_at:"", cash_balance_after:0, actor_name:"", details:null},
@@ -266,7 +266,20 @@ window.openLocalRegister = function (remote) {
     const resource=find(t.resources,id);
     if (!supplier?.active || !resource?.active || supplier.resource_id!==id || !(quantity>0)) throw new Error("Commande invalide.");
     const price=supplier.unit_price??resource.unit_price;
-    t.orders.unshift({id:uid(),resource_id:id,supplier_id:supplierId,resource_name:resource.name,supplier_name:supplier.supplier_name,supplier_location:supplier.location,supplier_telegram:supplier.telegram,quantity,unit_price:price,total_price:Math.round(quantity*price*100)/100,delivery_fee:fee,status,created_at:now(),delivery_date:date,delivery_time:time});
+    const fromKitchen=status==="a_commander";
+    if (fromKitchen) {
+      // Avant le champ origin, seules Les Cuisines créaient des lignes « À commander ».
+      const draft=t.orders.find(row=>row.status==="a_commander" &&
+        (row.origin==="kitchen" || row.origin==null) && row.resource_id===id &&
+        row.supplier_id===supplierId && row.unit_price===price);
+      if (draft) {
+        draft.origin="kitchen";
+        draft.quantity+=quantity;
+        draft.total_price=Math.round(draft.quantity*price*100)/100;
+        return true;
+      }
+    }
+    t.orders.unshift({id:uid(),resource_id:id,supplier_id:supplierId,resource_name:resource.name,supplier_name:supplier.supplier_name,supplier_location:supplier.location,supplier_telegram:supplier.telegram,quantity,unit_price:price,total_price:Math.round(quantity*price*100)/100,delivery_fee:fee,status,origin:fromKitchen?"kitchen":"dashboard",created_at:now(),delivery_date:date,delivery_time:time});
     return true;
   }
   function openOrder(t,id) {
