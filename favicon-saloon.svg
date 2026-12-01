@@ -1,0 +1,11 @@
+<svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 64 64">
+<title>Portes battantes du saloon Smithfield</title>
+<rect x="1" y="1" width="62" height="62" rx="13" fill="#34191a" stroke="#d1aa68" stroke-width="2"/>
+<path d="M8 9v46M56 9v46" fill="none" stroke="#e4bb79" stroke-width="5" stroke-linecap="round"/>
+<g fill="#c99557" stroke="#f3d9a1" stroke-width="1.8" stroke-linejoin="round">
+<path d="M11 17 Q18 18 23 12 Q27 17 30 18 V47 Q24 48 22 52 Q17 47 11 47Z"/>
+<path d="M53 17 Q46 18 41 12 Q37 17 34 18 V47 Q40 48 42 52 Q47 47 53 47Z"/>
+</g>
+<g stroke="#70401f" stroke-width="2" fill="none"><path d="M17 20v24M23 18v27M41 18v27M47 20v24"/><path d="M12 25h17M12 39h17M35 25h17M35 39h17" stroke-width="3"/></g>
+<g fill="#ffe1a1" stroke="#6b351d" stroke-width="1"><circle cx="26" cy="33" r="2"/><circle cx="38" cy="33" r="2"/></g>
+</svg>
