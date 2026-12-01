@@ -206,3 +206,4 @@ Conséquences :
 
 - 2026-12-01 : le panneau « Mouvement de caisse » est masqué pour les grades hors direction (Patron et Co-patrons uniquement). La soumission du formulaire est également bloquée côté interface pour ces grades. Aucun changement de données ou de règles Supabase.
 - 2026-12-01 : « Retrait du stock » devient « Vente directe » (code historique RETRAIT_STOCK inchangé). Premier choix par défaut pour la direction, seul choix pour les employés ; Achat et Vente restent accessibles à la direction. Le calcul du montant et les mouvements de stock/caisse restent inchangés.
+- 2026-12-01 : la rubrique « Entrées / sorties » est renommée « Vente » dans la navigation, le titre de page, le formulaire, le raccourci et l'aide de l'inventaire. Identifiant movements et logique inchangés.
