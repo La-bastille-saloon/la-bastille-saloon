@@ -226,3 +226,4 @@ Conséquences :
 - La suppression de la dernière commande ouverte efface la planification des Cuisines pour que les anciennes fournées ne soient pas reprises dans le calcul suivant.
 - Les Cuisines affiche les recettes planifiées et les fournées restantes à toute l’équipe. Le Patron et les Co-patrons peuvent retirer une recette du planning sans annuler les commandes d’ingrédients associées.
 - Le bouton « Cuisiné » enregistre toutes les fournées restantes d’une recette planifiée avec la même opération que « Préparer ». Une planification modifiée entre l’affichage et la validation doit être actualisée.
+- La planification des Cuisines est indépendante des commandes. Effacer la dernière commande ouverte conserve les recettes planifiées.

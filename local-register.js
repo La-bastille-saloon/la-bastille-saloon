@@ -426,9 +426,6 @@ window.openLocalRegister = function (remote) {
       const selected=new Set(ids);
       for (const id of selected) openOrder(t,id);
       t.orders=t.orders.filter(row=>!selected.has(row.id));
-      if (!t.orders.some(row=>row.status==="a_commander" || row.status==="en_cours")) {
-        t.fabrication_plans=[];
-      }
       return selected.size;
     },
     delete_order(t,p) { mutations.delete_orders(t,{p_order_ids:[p.p_order_id]}); return true; },
