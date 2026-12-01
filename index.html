@@ -2003,7 +2003,7 @@ body.locked .app, .app[hidden], .bastille-gate[hidden], .bastille-gate [hidden] 
             <div>
               <span>COMPTOIR · VALENTINE · 1889</span>
               <strong>Registre du comptoir</strong>
-              <small>Réapprovisionnement à gauche · comptage réel à droite</small>
+              <small>Stock commun automatique à gauche · quantité réellement restante à droite</small>
             </div>
             <button class="btn secondary" id="refreshPharmacy" type="button">Actualiser</button>
           </div>
@@ -2014,8 +2014,8 @@ body.locked .app, .app[hidden], .bastille-gate[hidden], .bastille-gate [hidden] 
                 <tr>
                   <th>Recette</th>
                   <th>Prix unité</th>
-                  <th>Quantité au comptoir</th>
-                  <th>Quantité actuelle</th>
+                  <th>Stock commun</th>
+                  <th>Quantité restante</th>
                 </tr>
               </thead>
               <tbody id="pharmacyBody">
@@ -2025,7 +2025,7 @@ body.locked .app, .app[hidden], .bastille-gate[hidden], .bastille-gate [hidden] 
           </div>
 
           <div class="pharmacy-glass-ledger-foot">
-            La différence validée correspond aux ventes et est ajoutée automatiquement à la caisse du saloon.
+            Le comptoir et l’inventaire partagent le même stock. Saisis la quantité réellement restante : seules les ventes non encore enregistrées sont déduites du stock et ajoutées à la caisse.
           </div>
         </div>
       </div>
@@ -2438,7 +2438,7 @@ body.locked .app, .app[hidden], .bastille-gate[hidden], .bastille-gate [hidden] 
 
 <script src="https://cdn.jsdelivr.net/npm/@supabase/supabase-js@2.119.2"></script>
 <script src="bastille-auth.js?v=1"></script>
-<script src="local-register.js?v=fournisseurs-renommer"></script>
+<script src="local-register.js?v=stock-commun-v1"></script>
 <script src="saloon-menu.js?v=9"></script>
 <script>
 (async function(){
@@ -3581,7 +3581,7 @@ $('navigationSave').addEventListener('click',async()=>{
         const qty=Math.max(0,num(item.pharmacy_quantity));
         const price='<span class="pharmacy-price">'+money(item.pharmacy_price)+'</span>';
         const currentCell=`<div class="pharmacy-qty-box">
-              <input class="pharmacy-current-qty" type="number" min="0" step="1" value="${qty}">
+              <input class="pharmacy-current-qty" type="number" min="0" max="${qty}" step="1" value="${qty}">
               <button class="btn pharmacy-small-btn pharmacy-count" type="button" data-pharmacy-count-save>Valider</button>
             </div>`;
 
@@ -3590,8 +3590,7 @@ $('navigationSave').addEventListener('click',async()=>{
           <td>${price}</td>
           <td>
             <div class="pharmacy-qty-box">
-              <input class="pharmacy-base-qty" type="number" min="0" step="1" value="${qty}">
-              <button class="btn pharmacy-small-btn pharmacy-restock" type="button" data-pharmacy-stock-save>Enregistrer</button>
+              <input class="pharmacy-base-qty" type="number" value="${qty}" readonly aria-label="Stock commun automatique">
             </div>
           </td>
           <td>${currentCell}</td>
@@ -3605,6 +3604,7 @@ $('navigationSave').addEventListener('click',async()=>{
     pharmacyLoading=true;
     if(!silent&&$("pharmacyBody"))$("pharmacyBody").innerHTML='<tr><td colspan="4" class="pharmacy-empty">Ouverture de l’armoire…</td></tr>';
     try{
+      await account.reload();
       const {data,error}=await db.rpc("get_pharmacy_inventory");
       if(error)throw error;
       pharmacyItems=(data||[]).filter(item=>
@@ -3627,7 +3627,7 @@ $('navigationSave').addEventListener('click',async()=>{
     document.querySelector(".brand h1").textContent=state.settings.name;
     document.querySelector(".brand p").textContent=state.settings.place;
   }
-  function renderAll(){loadNavigation();renderDashboard();renderInventory();fillMovementResources();renderCraft();renderRecipes();fillRemoveIngredientSelect();renderSuppliers();renderHistory();renderSettings();}
+  function renderAll(){loadNavigation();renderDashboard();renderInventory();if($("pharmacy").classList.contains("active"))renderPharmacy();fillMovementResources();renderCraft();renderRecipes();fillRemoveIngredientSelect();renderSuppliers();renderHistory();renderSettings();}
 
 
 
@@ -3640,49 +3640,29 @@ $('navigationSave').addEventListener('click',async()=>{
     const item=pharmacyItems.find(x=>x.product_resource_id===productId);
     if(!item)return;
 
-    const restockButton=e.target.closest("[data-pharmacy-stock-save]");
-    if(restockButton){
-      const quantity=Math.max(0,num(row.querySelector(".pharmacy-base-qty")?.value));
-      try{
-        restockButton.disabled=true;
-        const {data,error}=await db.rpc("set_pharmacy_quantity",{
-          p_product_resource_id:productId,
-          p_quantity:quantity
-        });
-        if(error)throw error;
-        if(data!==true)throw new Error("Impossible d’enregistrer la quantité.");
-        await loadPharmacy(true);
-        toast("Quantité au comptoir enregistrée.");
-      }catch(err){
-        dbError(err,"Impossible de mettre à jour le comptoir.");
-        await loadPharmacy(true);
-      }finally{
-        restockButton.disabled=false;
-      }
-      return;
-    }
-
     const countButton=e.target.closest("[data-pharmacy-count-save]");
     if(countButton){
-      const current=Math.max(0,num(row.querySelector(".pharmacy-current-qty")?.value));
+      const input=row.querySelector(".pharmacy-current-qty");
+      const current=input?.valueAsNumber;
+      if(!input?.checkValidity()||!Number.isSafeInteger(current)||current<0){toast("Indique une quantité restante valide.");return;}
       try{
         countButton.disabled=true;
         const {data,error}=await db.rpc("record_pharmacy_count",{
           p_product_resource_id:productId,
-          p_current_quantity:current
+          p_current_quantity:current,
+          p_expected_quantity:Math.max(0,num(item.pharmacy_quantity))
         });
         if(error)throw error;
         const result=Array.isArray(data)?data[0]:data;
         const sold=num(result?.sold_quantity);
         const revenue=num(result?.revenue);
-        await loadPharmacy(true);
-        await loadLocalState(true);
+        await loadLocalState(true,true);
         toast(sold>0
           ? sold+" unité(s) vendue(s) · "+money(revenue)+" ajoutés à la caisse."
           : "Aucune vente détectée : quantité inchangée.");
       }catch(err){
         dbError(err,"Impossible de valider le comptage du comptoir.");
-        await loadPharmacy(true);
+        await loadLocalState(true,true);
       }finally{
         countButton.disabled=false;
       }
