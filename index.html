@@ -2200,6 +2200,18 @@ body.locked .app, .app[hidden], .bastille-gate[hidden], .bastille-gate [hidden] 
           </div>
         </div>
       </div>
+      <div class="card" style="margin-top:16px">
+        <h3 class="section-title">Recettes planifiées</h3>
+        <div class="card-body">
+          <p id="craftPlansEmpty" class="muted">Aucune recette planifiée.</p>
+          <div class="table-wrap" id="craftPlansTable" hidden>
+            <table>
+              <thead><tr><th scope="col">Recette</th><th scope="col">Fournées restantes</th><th scope="col">Portions à préparer</th><th scope="col">Actions</th></tr></thead>
+              <tbody id="craftPlansBody"></tbody>
+            </table>
+          </div>
+        </div>
+      </div>
     </section>
 
     <section id="recipes" class="view">
@@ -2447,7 +2459,7 @@ body.locked .app, .app[hidden], .bastille-gate[hidden], .bastille-gate [hidden] 
 
 <script src="https://cdn.jsdelivr.net/npm/@supabase/supabase-js@2.119.2"></script>
 <script src="bastille-auth.js?v=staff-remove-v2"></script>
-<script src="local-register.js?v=commandes-planification"></script>
+<script src="local-register.js?v=recettes-planifiees"></script>
 <script src="saloon-menu.js?v=10"></script>
 <script src="direct-sale.js?v=1"></script>
 <script>
@@ -3187,7 +3199,27 @@ $('navigationSave').addEventListener('click',async()=>{
     return Number.isSafeInteger(qty) && qty>0 ? qty : 0;
   }
 
+  function renderCraftPlans(){
+    const planned=state.recipes.map(rc=>({
+      id:rc.dbId,name:res(rc.productId)?.name||rc.productId,quantity:plannedRecipeQty(rc.dbId)
+    })).filter(plan=>plan.quantity>0)
+      .sort((a,b)=>a.name.localeCompare(b.name,"fr-FR",{sensitivity:"base"}));
+    $("craftPlansEmpty").hidden=planned.length>0;
+    $("craftPlansTable").hidden=!planned.length;
+    $("craftPlansBody").innerHTML=planned.map(plan=>`
+      <tr data-plan-id="${esc(plan.id)}">
+        <th scope="row">${esc(plan.name)}</th>
+        <td>${esc(plan.quantity)}</td><td>${esc(plan.quantity*batchSize)}</td>
+        <td>
+          <button class="btn secondary" type="button" data-plan-open>Ouvrir</button>
+          <button class="btn good" type="button" data-plan-cook>Cuisiné</button>
+          ${isAdmin?'<button class="btn danger" type="button" data-plan-cancel>Retirer du planning</button>':""}
+        </td>
+      </tr>`).join("");
+  }
+
   function renderCraft(){
+    renderCraftPlans();
     const selected=$("craftRecipe").value;
     $("craftRecipe").innerHTML=groupedRecipes(state.recipes,rc=>rc.type,rc=>res(rc.productId)?.name||rc.productId,
       (label,rows)=>`<optgroup label="${esc(label)}">${rows.map(rc=>
@@ -4174,10 +4206,56 @@ $('navigationSave').addEventListener('click',async()=>{
   });
 
   $("craftRecipe").addEventListener("change",renderCraft);$("craftQty").addEventListener("input",renderCraft);
+  let craftActionPending=false;
+  async function completeCraft(plannedRecipe,quantity,expectedPlanQuantity){
+    if(craftActionPending)return;
+    craftActionPending=true;
+    try{
+      const {error}=await db.rpc("craft_recipe",{
+        p_recipe_id:plannedRecipe.dbId,p_quantity:quantity,p_expected_plan_quantity:expectedPlanQuantity
+      });
+      if(error)throw error;
+      await loadLocalState(false,true);
+      toast(`${quantity*batchSize} unité(s) de ${res(plannedRecipe.productId)?.name||"ce produit"} ajoutée(s) au stock.`);
+    }catch(error){dbError(error);}
+    finally{craftActionPending=false;}
+  }
+  $("craftPlansBody").addEventListener("click",async event=>{
+    const button=event.target.closest("[data-plan-open],[data-plan-cook],[data-plan-cancel]");
+    if(!button || button.disabled)return;
+    const id=button.closest("[data-plan-id]").dataset.planId;
+    const plannedRecipe=state.recipes.find(rc=>rc.dbId===id);
+    const quantity=plannedRecipeQty(id);
+    if(!plannedRecipe || quantity<=0)return;
+    if(button.hasAttribute("data-plan-open")){
+      $("craftRecipe").value=plannedRecipe.productId;
+      $("craftQty").value=quantity;
+      renderCraft();
+      $("craftRecipe").focus();
+      return;
+    }
+    if(button.hasAttribute("data-plan-cook")){
+      const name=res(plannedRecipe.productId)?.name||"cette recette";
+      if(craftActionPending || !confirm(`Enregistrer ${quantity} fournée(s) de « ${name} » comme cuisinée(s) ?`))return;
+      button.disabled=true;
+      try{await completeCraft(plannedRecipe,quantity,quantity);}
+      finally{button.disabled=false;}
+      return;
+    }
+    if(!isAdmin || !confirm(`Retirer « ${res(plannedRecipe.productId)?.name||"cette recette"} » du planning ? Les commandes d’ingrédients déjà enregistrées sont conservées.`))return;
+    button.disabled=true;
+    try{
+      const {error}=await db.rpc("cancel_fabrication_plan",{p_recipe_id:id,p_expected_quantity:quantity});
+      if(error)throw error;
+      await loadLocalState(false,true);
+      toast("Recette retirée du planning.");
+    }catch(error){dbError(error);}
+    finally{button.disabled=false;}
+  });
   $("resetCraft").addEventListener("click",()=>{if($("craftRecipe").options.length)$("craftRecipe").selectedIndex=0;$("craftQty").value=1;renderCraft();toast("Zone de fabrication réinitialisée.");});
   $("craftButton").addEventListener("click",async()=>{
     const rc=recipe($("craftRecipe").value),qty=requestedBatches();if(!rc||!qty)return;
-    try{const {error}=await db.rpc("craft_recipe",{p_recipe_id:rc.dbId,p_quantity:qty});if(error)throw error;await loadLocalState(false,true);renderCraft();toast(`${qty*batchSize} unité(s) de ${res(rc.productId)?.name||"ce produit"} ajoutée(s) au stock.`);}catch(err){dbError(err);}
+    await completeCraft(rc,qty);
   });
   $("newRecipeType").innerHTML='<option value="">Choisir un type…</option>'+typeOptions();
   $("addNewRecipe").addEventListener("click",async()=>{

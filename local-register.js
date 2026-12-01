@@ -437,6 +437,14 @@ window.openLocalRegister = function (remote) {
       return true;
     },
     reset_fabrication_plan(t,p) { t.fabrication_plans=t.fabrication_plans.filter(row=>row.recipe_id!==p.p_recipe_id); return true; },
+    cancel_fabrication_plan(t,p) {
+      if (remote && !remote.admin(remote.profile())) throw new Error("Action réservée à la direction.");
+      const current=t.fabrication_plans.find(row=>row.recipe_id===p.p_recipe_id);
+      if (!current || current.quantity!==p.p_expected_quantity) {
+        throw new Error("La planification a changé. Actualise le registre puis réessaie.");
+      }
+      return mutations.reset_fabrication_plan(t,p);
+    },
     remove_supplier_place(t,p) {
       for (const supplier of t.suppliers) {
         if ((supplier.location||"").trim()===p.p_location) supplier.active=false;
@@ -523,6 +531,11 @@ window.openLocalRegister = function (remote) {
     craft_recipe(t,p) {
       const recipe=find(t.recipes,p.p_recipe_id);
       if (!recipe?.active || !Number.isSafeInteger(p.p_quantity) || p.p_quantity<1) throw new Error("Indique un nombre entier de fournées.");
+      const plan=t.fabrication_plans.find(row=>row.recipe_id===recipe.id);
+      if (p.p_expected_plan_quantity!==undefined &&
+          (plan?.quantity!==p.p_expected_plan_quantity || p.p_quantity!==p.p_expected_plan_quantity)) {
+        throw new Error("La planification a changé. Actualise le registre puis réessaie.");
+      }
       const ingredients=ingredientsFor(t,recipe.id);
       const size=window.bastilleBatchSize;
       const cost=ingredientCost(t,recipe.product_resource_id);
@@ -533,7 +546,6 @@ window.openLocalRegister = function (remote) {
         movement(t,{p_resource_id:ingredient.ingredient_resource_id,p_quantity_delta:-ingredient.quantity*p.p_quantity,p_unit_price:price,p_movement_type:"CONSOMMATION_FAB",p_note:note});
       }
       movement(t,{p_resource_id:recipe.product_resource_id,p_quantity_delta:p.p_quantity*size,p_unit_price:cost,p_movement_type:"FABRICATION",p_note:note});
-      const plan=t.fabrication_plans.find(row=>row.recipe_id===recipe.id);
       if (plan) plan.quantity=Math.max(0,plan.quantity-p.p_quantity);
       return true;
     },

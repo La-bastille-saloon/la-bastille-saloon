@@ -224,3 +224,5 @@ Conséquences :
 - Le tableau des commandes permet de sélectionner plusieurs commandes ouvertes à la fois avec les sélecteurs ronds et de les supprimer en une seule opération.
 - Les Cuisines distingue les quantités de la recette affichée du total à commander et indique quelles autres recettes planifiées contribuent au total d’un ingrédient.
 - La suppression de la dernière commande ouverte efface la planification des Cuisines pour que les anciennes fournées ne soient pas reprises dans le calcul suivant.
+- Les Cuisines affiche les recettes planifiées et les fournées restantes à toute l’équipe. Le Patron et les Co-patrons peuvent retirer une recette du planning sans annuler les commandes d’ingrédients associées.
+- Le bouton « Cuisiné » enregistre toutes les fournées restantes d’une recette planifiée avec la même opération que « Préparer ». Une planification modifiée entre l’affichage et la validation doit être actualisée.
