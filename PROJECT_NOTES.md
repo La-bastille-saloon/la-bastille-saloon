@@ -216,3 +216,4 @@ Conséquences :
 - 2026-12-01 : le favicon utilise désormais le même médaillon au béret noir que le logo de la navigation.
 - 2026-12-01 : ajout du médaillon peinture à l’huile original détouré avec signature 1889 en haut à gauche de La Carte. Image WebP optimisée pour la taille d’affichage, tarifs et disposition des articles inchangés.
 - 2026-12-01 : bouton Supprimer dans la gestion du personnel avec confirmation. Révocation serveur Supabase via bastille_remove : grade nul, removed_at renseigné, compte masqué dans l'équipe et connexion au registre bloquée ; historique intact. Protection du Patron, de son propre compte et des Co-patrons vis-à-vis des autres Co-patrons. Migration supabase/supprimer-personnel.sql appliquée au projet Smithfield uniquement.
+- La carte et sa gestion affichent « Comptoir » pour les achats en autonomie et « À la carte » pour les commandes auprès du personnel.

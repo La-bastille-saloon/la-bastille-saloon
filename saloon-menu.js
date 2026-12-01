@@ -97,7 +97,7 @@ window.openSaloonMenu = function ({db, canEdit, money, costDetail, esc, toast}) 
         <section class="saloon-menu-panel saloon-menu-panel--${id}" aria-labelledby="saloon-menu-${id}">
           <h3 id="saloon-menu-${id}">${title}</h3>
           <div class="saloon-menu-rate-labels" aria-hidden="true">
-            <span>À la carte</span><span>Vente directe</span>
+            <span>Comptoir</span><span>À la carte</span>
           </div>
           ${currentGroups.map(({key,items}) => `
             <div class="saloon-menu-category">
@@ -106,8 +106,8 @@ window.openSaloonMenu = function ({db, canEdit, money, costDetail, esc, toast}) 
                 ${items.map(item => `
                   <li class="saloon-menu-item">
                     <span class="saloon-menu-item-name">${esc(item.name)}</span>
-                    <span class="saloon-menu-rate"><span class="saloon-menu-reader-label">À la carte </span>${formatPrice(item.price)}</span>
-                    <span class="saloon-menu-rate"><span class="saloon-menu-reader-label">Vente directe </span>${formatPrice(item.direct_price)}</span>
+                    <span class="saloon-menu-rate"><span class="saloon-menu-reader-label">Comptoir </span>${formatPrice(item.price)}</span>
+                    <span class="saloon-menu-rate"><span class="saloon-menu-reader-label">À la carte </span>${formatPrice(item.direct_price)}</span>
                   </li>
                 `).join("")}
               </ul>
@@ -124,7 +124,7 @@ window.openSaloonMenu = function ({db, canEdit, money, costDetail, esc, toast}) 
 
     management.innerHTML = canEdit() && groups.length ? `
       <table class="saloon-menu-editor-table">
-        <thead><tr><th scope="col">Article</th><th scope="col">À la carte</th><th scope="col">Vente directe</th><th scope="col">Actions</th></tr></thead>
+        <thead><tr><th scope="col">Article</th><th scope="col">Comptoir</th><th scope="col">À la carte</th><th scope="col">Actions</th></tr></thead>
         ${groups.map(({key,items}) => `
           <tbody>
             <tr class="saloon-menu-editor-category"><th colspan="4" scope="rowgroup">${labels[key]}</th></tr>

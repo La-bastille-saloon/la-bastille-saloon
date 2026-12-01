@@ -1981,11 +1981,11 @@ body.locked .app, .app[hidden], .bastille-gate[hidden], .bastille-gate [hidden] 
             <div class="field"><label for="saloonMenuName">Article</label><select id="saloonMenuName" required><option value="" disabled selected>Choisir un article</option></select></div>
             <div class="field"><label for="saloonMenuCategory">Catégorie</label><select id="saloonMenuCategory" required></select></div>
             <div class="field">
-              <label for="saloonMenuPrice">Prix à la carte ($)</label>
+              <label for="saloonMenuPrice">Prix au comptoir ($)</label>
               <input id="saloonMenuPrice" type="number" inputmode="decimal" min="0" step="0.01" aria-describedby="saloonMenuUnitCost">
               <p id="saloonMenuUnitCost" class="hint" role="status" hidden></p>
             </div>
-            <div class="field"><label for="saloonMenuDirectPrice">Vente directe ($)</label><input id="saloonMenuDirectPrice" type="number" inputmode="decimal" min="0" step="0.01"></div>
+            <div class="field"><label for="saloonMenuDirectPrice">Prix à la carte ($)</label><input id="saloonMenuDirectPrice" type="number" inputmode="decimal" min="0" step="0.01"></div>
             <div class="form-actions">
               <button id="saloonMenuSave" class="btn" type="submit">Ajouter à la carte</button>
               <button id="saloonMenuCancel" class="btn secondary" type="button" hidden>Annuler la modification</button>
@@ -2466,7 +2466,7 @@ body.locked .app, .app[hidden], .bastille-gate[hidden], .bastille-gate [hidden] 
 <script src="https://cdn.jsdelivr.net/npm/@supabase/supabase-js@2.119.2"></script>
 <script src="bastille-auth.js?v=staff-remove-v2"></script>
 <script src="local-register.js?v=vente-calculatrice-v1"></script>
-<script src="saloon-menu.js?v=9"></script>
+<script src="saloon-menu.js?v=10"></script>
 <script src="direct-sale.js?v=1"></script>
 <script>
 (async function(){
