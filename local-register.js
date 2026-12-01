@@ -163,13 +163,17 @@ window.openLocalRegister = function (remote) {
     const next = pendingWrite.then(async () => {
       if (!remote) {
         const tables = read();
+        normalizeCounter(tables);
         const result = await operation(tables);
+        normalizeCounter(tables);
         write(tables);
         return result;
       }
       const snapshot = await remote.read();
       const tables = snapshot.tables ?? blank();
+      normalizeCounter(tables);
       const result = await operation(tables);
+      normalizeCounter(tables);
       await remote.save(snapshot.version, tables);
       return result;
     });
@@ -224,6 +228,12 @@ window.openLocalRegister = function (remote) {
     if (row) Object.assign(row,values);
     else rows.push({[field]:id,...values});
   };
+  // Le comptoir est une quantité mise en vente, incluse dans le stock réel.
+  const stockQuantity = (t,id) => Math.max(0,Number(find(t.resources,id)?.stock)||0);
+  const counterQuantity = (t,id) => Math.min(stockQuantity(t,id),Math.max(0,Number(t.pharmacy.find(row=>row.product_resource_id===id)?.pharmacy_quantity)||0));
+  function normalizeCounter(t) {
+    for (const row of t.pharmacy) row.pharmacy_quantity=counterQuantity(t,row.product_resource_id);
+  }
   const ingredientsFor = (tables, recipeId) =>
     tables.recipe_ingredients.filter(row=>row.recipe_id===recipeId);
   const recipeForProduct = (tables, id) => tables.recipes.find(row=>row.product_resource_id===id && row.active);
@@ -238,7 +248,11 @@ window.openLocalRegister = function (remote) {
     if (adjustStock && resource && resource.stock+quantity<0) throw new Error("Stock insuffisant.");
     const trackStock=adjustStock && !!resource;
     const before=resource?.stock;
-    if (trackStock) resource.stock+=quantity;
+    if (trackStock) {
+      const listed=counterQuantity(t,id);
+      resource.stock+=quantity;
+      if (quantity<0 && listed>0) put(t.pharmacy,"product_resource_id",id,{pharmacy_quantity:Math.max(0,listed+quantity)});
+    }
     const saleOrWithdrawal=["VENTE","PHARMACIE_VENTE","RETRAIT_STOCK"].includes(type);
     const productionUnitCost=saleOrWithdrawal &&
       (resource?.category===window.bastilleAlcoholResale || recipeForProduct(t,id)) ? ingredientCost(t,id) : null;
@@ -274,7 +288,7 @@ window.openLocalRegister = function (remote) {
     get_orders_v2:t=>t.orders,
     get_recipe_pricing:prices,
     get_movement_history_with_balance:t=>t.movements,
-    get_pharmacy_inventory:t=>prices(t).map(row=>({...row,pharmacy_quantity:Math.max(0,Number(find(t.resources,row.product_resource_id)?.stock)||0)})),
+    get_pharmacy_inventory:t=>prices(t).map(row=>({...row,stock_quantity:stockQuantity(t,row.product_resource_id),pharmacy_quantity:counterQuantity(t,row.product_resource_id)})),
     get_bureau_messages:(t,p)=>t.bureau_messages.slice(-p.p_limit),
   };
   const mutations = {
@@ -435,17 +449,25 @@ window.openLocalRegister = function (remote) {
       if (added) put(t.fabrication_plans,"recipe_id",recipe.id,{quantity:p.p_quantity});
       return added;
     },
-    set_pharmacy_quantity() { throw new Error("Le comptoir utilise le stock commun. Actualise la page."); },
+    set_pharmacy_quantity(t,p) {
+      const id=p.p_product_resource_id;
+      const item=prices(t).find(row=>row.product_resource_id===id);
+      if (!find(t.resources,id)?.active || !item || item.pharmacy_sellable===false) throw new Error("Article indisponible au comptoir.");
+      if (p.p_expected_quantity!==counterQuantity(t,id)) throw new Error("Le comptoir a changé. Actualise-le avant de valider.");
+      if (!Number.isSafeInteger(p.p_quantity) || p.p_quantity<0 || p.p_quantity>stockQuantity(t,id)) throw new Error("La quantité mise en vente doit être comprise entre zéro et le stock disponible.");
+      put(t.pharmacy,"product_resource_id",id,{pharmacy_quantity:p.p_quantity});
+      return true;
+    },
     record_pharmacy_count(t,p) {
       const id=p.p_product_resource_id;
       const resource=find(t.resources,id);
       const item=prices(t).find(row=>row.product_resource_id===id);
       if (!resource?.active || !item || item.pharmacy_sellable===false) throw new Error("Article indisponible au comptoir.");
-      const previous=Number(resource.stock);
+      const previous=counterQuantity(t,id);
       const current=p.p_current_quantity;
       if (!Number.isFinite(previous) || previous<0 || !Number.isSafeInteger(current) || current<0) throw new Error("Indique une quantité entière positive ou nulle.");
-      if (p.p_expected_quantity!==previous) throw new Error("Le stock a changé depuis le dernier affichage. Actualise le comptoir avant de valider.");
-      if (current>previous) throw new Error("La quantité comptée ne peut pas dépasser le stock. Enregistre d’abord la fabrication ou corrige l’inventaire.");
+      if (p.p_expected_quantity!==previous) throw new Error("Le comptoir a changé depuis le dernier affichage. Actualise-le avant de valider.");
+      if (current>previous) throw new Error("La quantité restante ne peut pas dépasser la quantité mise en vente. Utilise le réapprovisionnement à gauche.");
       const sold=previous-current;
       const price=t.pricing.find(row=>row.product_resource_id===id)?.pharmacy_price??0;
       if (sold && resource.category===window.bastilleAlcoholResale && price<=0) {
