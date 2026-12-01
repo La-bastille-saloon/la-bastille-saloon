@@ -78,33 +78,45 @@ window.openSaloonMenu = function ({db, canEdit, money, costDetail, esc, toast}) 
 
     publicStatus.textContent = groups.length ? "" : "La carte est en préparation.";
     managementStatus.textContent = groups.length ? "" : "Aucun article sur la carte.";
-    const barCategories = ["alcool","boisson","boisson_chaude","tabac"];
-    const columns = [
-      {id:"bar", title:"Au bar", groups:barCategories.map(key=>groups.find(group=>group.key===key)).filter(Boolean)},
-      {id:"table", title:"À table", groups:groups.filter(({key})=>!barCategories.includes(key))}
+    const panels = [
+      {id:"bar", title:"Boissons", keys:["alcool","boisson","boisson_chaude"]},
+      {id:"menus", title:"Menus", keys:["menu"]},
+      {id:"entrees", title:"Entrées", keys:["entree"]},
+      {id:"plats", title:"Plats", keys:["plat"]},
+      {id:"desserts", title:"Desserts", keys:["dessert"]},
+      {id:"tabac", title:"Tabac et autres", keys:["tabac","autre"]}
     ];
-    sections.innerHTML = columns.filter(column=>column.groups.length).map(column => `
-      <section class="saloon-menu-column" aria-labelledby="saloon-menu-${column.id}">
-        <h3 id="saloon-menu-${column.id}">${column.title}</h3>
-        <div class="saloon-menu-rate-labels" aria-hidden="true">
-          <span>À la carte</span><span>Vente directe</span>
-        </div>
-        ${column.groups.map(({key,items}) => `
-          <section class="saloon-menu-category" aria-labelledby="saloon-category-${key}">
-            <h4 id="saloon-category-${key}">${labels[key]}</h4>
-            <ul class="saloon-menu-items" role="list">
-              ${items.map(item => `
-                <li class="saloon-menu-item">
-                  <span class="saloon-menu-item-name">${esc(item.name)}</span>
-                  <span class="saloon-menu-rate"><span class="saloon-menu-reader-label">À la carte </span>${formatPrice(item.price)}</span>
-                  <span class="saloon-menu-rate"><span class="saloon-menu-reader-label">Vente directe </span>${formatPrice(item.direct_price)}</span>
-                </li>
-              `).join("")}
-            </ul>
-          </section>
-        `).join("")}
-      </section>
-    `).join("");
+    const renderPanel = ({id,title,keys}) => {
+      const currentGroups = keys.map(key=>groups.find(group=>group.key===key)).filter(Boolean);
+      if (!currentGroups.length) return "";
+      return `
+        <section class="saloon-menu-panel saloon-menu-panel--${id}" aria-labelledby="saloon-menu-${id}">
+          <h3 id="saloon-menu-${id}">${title}</h3>
+          <div class="saloon-menu-rate-labels" aria-hidden="true">
+            <span>À la carte</span><span>Vente directe</span>
+          </div>
+          ${currentGroups.map(({key,items}) => `
+            <div class="saloon-menu-category">
+              ${keys.length>1 ? `<h4>${id==="bar"&&key==="boisson"?"Boissons fraîches":labels[key]}</h4>` : ""}
+              <ul class="saloon-menu-items" role="list">
+                ${items.map(item => `
+                  <li class="saloon-menu-item">
+                    <span class="saloon-menu-item-name">${esc(item.name)}</span>
+                    <span class="saloon-menu-rate"><span class="saloon-menu-reader-label">À la carte </span>${formatPrice(item.price)}</span>
+                    <span class="saloon-menu-rate"><span class="saloon-menu-reader-label">Vente directe </span>${formatPrice(item.direct_price)}</span>
+                  </li>
+                `).join("")}
+              </ul>
+            </div>
+          `).join("")}
+        </section>
+      `;
+    };
+    sections.innerHTML = groups.length ? panels.map(panel => renderPanel(panel) + (panel.id==="menus" ? `
+      <figure class="saloon-menu-portrait">
+        <img src="assets/bastille-facade-illustree.webp" alt="La façade en bois du Smithfield à Valentine" width="2160" height="720" loading="lazy" decoding="async">
+      </figure>
+    ` : "")).join("") : "";
 
     management.innerHTML = canEdit() && groups.length ? `
       <table class="saloon-menu-editor-table">
