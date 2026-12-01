@@ -531,5 +531,11 @@ main .card.metric.accent .sub { color: var(--bastille-gold) !important; }
 .saloon-menu-management-entries { overflow-x: auto; }
 .saloon-menu-editor-table { min-width: 32rem; margin-top: 0.9rem; }
 .saloon-menu-editor-table :is(th,td) { text-align: left; }
-.saloon-menu-editor-table small { display: block; font-weight: normal; }
+#manageSaloonMenu .saloon-menu-editor-category th {
+  padding: 0.6rem 0.75rem;
+  background-color: #e6d1b3 !important;
+  color: #572822 !important;
+  border-top: 2px solid #a37b4c;
+  font-size: 0.95rem;
+}
 .saloon-menu-row-actions { display: flex; flex-wrap: wrap; gap: 0.35rem; }

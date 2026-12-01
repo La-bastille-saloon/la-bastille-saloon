@@ -48,16 +48,18 @@ window.openSaloonMenu = function ({db, canEdit, money, costDetail, esc, toast}) 
     const editedChoice = edited && catalog.find(item=>matchesArticle(edited,item));
     const choices = catalog.filter(item=>item===editedChoice || !entries.some(entry=>matchesArticle(entry,item)));
     if (edited && !editedChoice) {
-      choices.push({id:"saved:"+edited.id,name:edited.name,group:"Article déjà sur la carte"});
+      choices.push({id:"saved:"+edited.id,name:edited.name,category:edited.category});
     }
     const placeholder = new Option(choices.length ? "Choisir un article" : "Aucun article disponible","",true,true);
     placeholder.disabled = true;
     article.replaceChildren(placeholder);
-    for (const group of new Set(choices.map(item=>item.group))) {
+    for (const key of categories) {
+      const items = choices.filter(item=>item.category===key);
+      if (!items.length) continue;
       const options = document.createElement("optgroup");
-      options.label = group;
-      options.append(...choices.filter(item=>item.group===group)
-        .sort((a,b)=>collator.compare(a.name,b.name)).map(item=>new Option(item.name,item.id)));
+      options.label = labels[key];
+      options.append(...items.sort((a,b)=>collator.compare(a.name,b.name))
+        .map(item=>new Option(item.name,item.id)));
       article.append(options);
     }
     if (choices.some(item=>item.id===selection)) article.value = selection;
@@ -123,16 +125,20 @@ window.openSaloonMenu = function ({db, canEdit, money, costDetail, esc, toast}) 
     management.innerHTML = canEdit() && groups.length ? `
       <table class="saloon-menu-editor-table">
         <thead><tr><th scope="col">Article</th><th scope="col">À la carte</th><th scope="col">Vente directe</th><th scope="col">Actions</th></tr></thead>
-        <tbody>${groups.flatMap(({key,items}) => items.map(item => `
+        ${groups.map(({key,items}) => `
+          <tbody>
+            <tr class="saloon-menu-editor-category"><th colspan="4" scope="rowgroup">${labels[key]}</th></tr>
+            ${items.map(item => `
           <tr>
-            <th scope="row">${esc(item.name)}<small>${labels[key]}</small></th>
+            <th scope="row">${esc(item.name)}</th>
             <td>${formatPrice(item.price)}</td><td>${formatPrice(item.direct_price)}</td>
             <td><div class="saloon-menu-row-actions">
               <button type="button" class="btn secondary" data-menu-edit="${esc(item.id)}" aria-label="Modifier ${esc(item.name)}">Modifier</button>
               <button type="button" class="btn danger" data-menu-delete="${esc(item.id)}" aria-label="Retirer ${esc(item.name)}">Retirer</button>
             </div></td>
-          </tr>`)).join("")}
-        </tbody>
+          </tr>`).join("")}
+          </tbody>
+        `).join("")}
       </table>
     ` : "";
   }
