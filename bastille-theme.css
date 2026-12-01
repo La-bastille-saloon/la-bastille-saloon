@@ -149,7 +149,13 @@ main .card.metric.accent .sub { color: var(--bastille-gold) !important; }
 
 .dashboard-three { grid-template-columns: repeat(2, minmax(0, 1fr)) !important; }
 
-#pharmacy .pharmacy-photo-scene { background-color: var(--bastille-shadow); }
+#pharmacy .pharmacy-photo-scene {
+  width: 100%;
+  min-height: 42rem;
+  aspect-ratio: auto;
+  margin: 0;
+  background-color: var(--bastille-shadow);
+}
 
 #pharmacy .pharmacy-photo-bg {
   inset: 0;
@@ -160,8 +166,46 @@ main .card.metric.accent .sub { color: var(--bastille-gold) !important; }
   object-position: 18% center;
 }
 
+#pharmacy .pharmacy-glass-ledger {
+  inset: 10% auto 8% 50%;
+  width: clamp(min(calc(100% - 24px), 34rem), 56%, 58rem);
+  height: auto;
+  transform: translateX(-50%);
+}
+
+@media screen and (min-width: 851px) {
+  main:has(> #pharmacy.active) {
+    position: relative;
+    display: flex;
+    flex-direction: column;
+    min-height: calc(100dvh - 16px);
+  }
+
+  #pharmacy.active {
+    display: flex;
+    flex: 1;
+  }
+
+  main:has(> #pharmacy.active) > .footer {
+    position: absolute;
+    inset: auto 0 0.6rem;
+    margin: 0;
+    padding: 0;
+    color: var(--bastille-cream);
+    text-shadow: 0 1px 3px #000, 0 1px 6px #000;
+  }
+}
+
 @media (max-width: 1150px) {
   #pharmacy .pharmacy-photo-bg { object-position: 74% center; }
+}
+
+@media (max-width: 850px) {
+  #pharmacy .pharmacy-glass-ledger {
+    inset-inline: 12px;
+    width: auto;
+    transform: none;
+  }
 }
 
 :where(a, button, input, select, textarea):focus-visible {

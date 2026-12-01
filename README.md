@@ -1,4 +1,4 @@
-# La Bastille
+# Smithfield
 
 Registre de gestion du saloon. Ouvrir le site depuis GitHub Pages ou servir le dépôt avec un serveur HTTP statique.
 

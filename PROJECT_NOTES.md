@@ -188,3 +188,6 @@ Conséquences :
 - Les changements concernent la présentation du registre.
 
 - Le Comptoir présente un intérieur de saloon peint à l’huile, inspiré des références fournies. Le cadrage s’adapte à la largeur de l’écran et les ventes utilisent le registre existant.
+
+- Le fond du Comptoir occupe la largeur du bandeau et rejoint le bas de la navigation sur ordinateur. Son registre est affiché dans un cadre plus large et plus haut.
+- Les libellés du site affichent Smithfield et Valentine. Les anciens réglages de nom et de ville s’affichent sous les nouveaux libellés, et le format des sauvegardes reste compatible.
