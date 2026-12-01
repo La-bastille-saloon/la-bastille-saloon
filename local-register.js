@@ -8,6 +8,22 @@ window.bastilleRecipeTypes = Object.freeze({
   boisson_chaude:"Boissons chaudes", alcool:"Alcools", tabac:"Tabac", menu:"Menus", autre:"Autres"
 });
 
+window.saloonMenuCategories = Object.freeze([
+  "menu", "entree", "plat", "dessert", "boisson", "boisson_chaude", "alcool", "tabac", "autre"
+]);
+
+function saloonMenuItem(item) {
+  const {id, category, price, direct_price} = item ?? {};
+  const name = typeof item?.name === "string" ? item.name.trim() : "";
+  const validPrice = value => value === null || (Number.isSafeInteger(value) && value >= 0);
+  if (typeof id !== "string" || !id || !name || name.length > 100 ||
+      !window.saloonMenuCategories.includes(category) ||
+      !validPrice(price) || !validPrice(direct_price) || (price === null && direct_price === null)) {
+    throw new Error("Indique un article, une catégorie et au moins un prix valide.");
+  }
+  return {id, name, category, price, direct_price};
+}
+
 window.bastilleIngredientCost = function ingredientCost(id, ingredientsOf, priceOf, path = new Set()) {
   const ingredients = ingredientsOf(id);
   if (!ingredients) return priceOf(id);
@@ -22,7 +38,7 @@ window.bastilleIngredientCost = function ingredientCost(id, ingredientsOf, price
 window.openLocalRegister = function (remote) {
   const key = "la-bastille-register-v1";
   const schema = {
-    cabinet_state: {id:1,cabinet_name:"Smithfield",place:"Valentine",cash_balance:0},
+    cabinet_state: {id:1,cabinet_name:"Smithfield",place:"Valentine",cash_balance:0,menu_items:[]},
     navigation_preferences: {id:1,item_order:[],version:0},
     resources: {id:"", name:"", stock:0, unit_price:0, category:"", active:true},
     recipes: {id:"", name:"", product_resource_id:"", output_quantity:window.bastilleBatchSize, active:true, recipe_type:"autre"},
@@ -62,6 +78,14 @@ window.openLocalRegister = function (remote) {
           } else if (field === "details") {
             if (value !== null && (!Number.isFinite(value?.stock_before) || !Number.isFinite(value?.stock_after))) throw badBackup();
             record[field] = value && {stock_before:value.stock_before,stock_after:value.stock_after};
+          } else if (name === "cabinet_state" && field === "menu_items") {
+            if (!Array.isArray(value)) throw badBackup();
+            try {
+              record[field] = value.map(saloonMenuItem);
+            } catch (_) {
+              throw badBackup();
+            }
+            if (new Set(record[field].map(item => item.id)).size !== value.length) throw badBackup();
           } else if (Array.isArray(defaultValue)) {
             if (!Array.isArray(value) || value.some(item => typeof item !== "string")) throw badBackup();
             record[field] = value;
@@ -198,6 +222,7 @@ window.openLocalRegister = function (remote) {
     product_resource_id:resource.id,product_name:resource.name,pharmacy_sellable:true,recipe_type:"alcool",resale:true
   })));
   const queries = {
+    get_saloon_menu:t=>t.cabinet_state[0].menu_items??[],
     get_fabrication_plans:t=>t.fabrication_plans,
     get_orders_v2:t=>t.orders,
     get_recipe_pricing:prices,
@@ -206,6 +231,19 @@ window.openLocalRegister = function (remote) {
     get_bureau_messages:(t,p)=>t.bureau_messages.slice(-p.p_limit),
   };
   const mutations = {
+    save_saloon_menu_item(t,{item}) {
+      const cabinet = t.cabinet_state[0];
+      const entries = cabinet.menu_items ?? [];
+      const saved = saloonMenuItem({...item, id:item.id || uid()});
+      if (item.id && !find(entries,item.id)) throw new Error("Cet article a été retiré de la carte.");
+      cabinet.menu_items = entries.filter(entry => entry.id !== saved.id).concat(saved);
+      return cabinet.menu_items;
+    },
+    delete_saloon_menu_item(t,{id}) {
+      const cabinet = t.cabinet_state[0];
+      cabinet.menu_items = (cabinet.menu_items ?? []).filter(entry => entry.id !== id);
+      return cabinet.menu_items;
+    },
     apply_movement:movement,
     create_order_v2:order,
     update_order_delivery_fee(t,p) { openOrder(t,p.p_order_id).delivery_fee=p.p_delivery_fee; return true; },

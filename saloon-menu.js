@@ -1,0 +1,147 @@
+"use strict";
+
+window.openSaloonMenu = function ({db, canEdit, money, esc, toast}) {
+  const byId = id => document.getElementById(id);
+  const form = byId("saloonMenuForm");
+  const name = byId("saloonMenuName");
+  const category = byId("saloonMenuCategory");
+  const price = byId("saloonMenuPrice");
+  const directPrice = byId("saloonMenuDirectPrice");
+  const save = byId("saloonMenuSave");
+  const cancel = byId("saloonMenuCancel");
+  const publicStatus = byId("saloonMenuStatus");
+  const managementStatus = byId("saloonMenuManagementStatus");
+  const sections = byId("saloonMenuSections");
+  const management = byId("saloonMenuManagementEntries");
+  const categories = window.saloonMenuCategories;
+  const labels = window.bastilleRecipeTypes;
+  const collator = new Intl.Collator("fr", {sensitivity:"base"});
+  let entries = [];
+  let editingId = null;
+  let revision = 0;
+  let busy = false;
+
+  category.replaceChildren(...categories.map(key => new Option(labels[key],key)));
+  const formatPrice = cents => cents === null ? "—" : money(cents / 100);
+  const cents = input => input.value === "" ? null : Math.round(input.valueAsNumber * 100);
+
+  function resetForm() {
+    editingId = null;
+    form.reset();
+    save.textContent = "Ajouter à la carte";
+    cancel.hidden = true;
+  }
+
+  function render() {
+    const groups = categories.map(key => ({
+      key,
+      items:entries.filter(item=>item.category===key).sort((a,b)=>collator.compare(a.name,b.name))
+    })).filter(group=>group.items.length);
+
+    publicStatus.textContent = groups.length ? "" : "La carte est en préparation.";
+    managementStatus.textContent = groups.length ? "" : "Aucun article sur la carte.";
+    sections.innerHTML = groups.map(({key,items}) => `
+      <section class="saloon-menu-category" aria-labelledby="saloon-menu-group-${key}">
+        <h3 id="saloon-menu-group-${key}">${labels[key]}</h3>
+        <table class="saloon-menu-prices" aria-labelledby="saloon-menu-group-${key}">
+          <thead><tr><th scope="col">Article</th><th scope="col">À la carte</th><th scope="col">Vente directe</th></tr></thead>
+          <tbody>${items.map(item => `
+            <tr><th scope="row">${esc(item.name)}</th><td>${formatPrice(item.price)}</td><td>${formatPrice(item.direct_price)}</td></tr>
+          `).join("")}</tbody>
+        </table>
+      </section>
+    `).join("");
+
+    management.innerHTML = canEdit() && groups.length ? `
+      <table class="saloon-menu-editor-table">
+        <thead><tr><th scope="col">Article</th><th scope="col">À la carte</th><th scope="col">Vente directe</th><th scope="col">Actions</th></tr></thead>
+        <tbody>${groups.flatMap(({key,items}) => items.map(item => `
+          <tr>
+            <th scope="row">${esc(item.name)}<small>${labels[key]}</small></th>
+            <td>${formatPrice(item.price)}</td><td>${formatPrice(item.direct_price)}</td>
+            <td><div class="saloon-menu-row-actions">
+              <button type="button" class="btn secondary" data-menu-edit="${esc(item.id)}" aria-label="Modifier ${esc(item.name)}">Modifier</button>
+              <button type="button" class="btn danger" data-menu-delete="${esc(item.id)}" aria-label="Retirer ${esc(item.name)}">Retirer</button>
+            </div></td>
+          </tr>`)).join("")}
+        </tbody>
+      </table>
+    ` : "";
+  }
+
+  async function load() {
+    if (busy) return;
+    const current = ++revision;
+    if (!entries.length) publicStatus.textContent = managementStatus.textContent = "Chargement de la carte…";
+    const {data,error} = await db.rpc("get_saloon_menu");
+    if (current !== revision) return;
+    if (error) {
+      publicStatus.textContent = managementStatus.textContent = "Impossible de charger la carte.";
+      return;
+    }
+    entries = data;
+    render();
+  }
+
+  async function change(action, args, success) {
+    if (!canEdit() || busy) return;
+    const current = ++revision;
+    busy = true;
+    for (const control of form.elements) control.disabled = true;
+    try {
+      const {data,error} = await db.rpc(action,args);
+      if (current !== revision) return;
+      if (error) {
+        managementStatus.textContent = error.message;
+        return;
+      }
+      entries = data;
+      if (action === "save_saloon_menu_item" || editingId === args.id) resetForm();
+      render();
+      toast(success);
+    } finally {
+      busy = false;
+      for (const control of form.elements) control.disabled = false;
+    }
+  }
+
+  form.addEventListener("submit",event=>{
+    event.preventDefault();
+    if (!canEdit() || busy) return;
+    const item = {id:editingId,name:name.value.trim(),category:category.value,price:cents(price),direct_price:cents(directPrice)};
+    if (!item.name || (item.price === null && item.direct_price === null)) {
+      managementStatus.textContent = "Indique le nom de l’article et au moins un prix.";
+      return;
+    }
+    change("save_saloon_menu_item",{item},editingId ? "Article modifié." : "Article ajouté à la carte.");
+  });
+
+  cancel.addEventListener("click",resetForm);
+  management.addEventListener("click",event=>{
+    const button = event.target.closest("button[data-menu-edit],button[data-menu-delete]");
+    if (!canEdit() || busy || !button) return;
+    const item = entries.find(entry=>entry.id===(button.dataset.menuEdit??button.dataset.menuDelete));
+    if (!item) return;
+    if (button.dataset.menuDelete) {
+      if (window.confirm(`Retirer « ${item.name} » de la carte ?`)) {
+        change("delete_saloon_menu_item",{id:item.id},"Article retiré de la carte.");
+      }
+      return;
+    }
+    editingId = item.id;
+    name.value = item.name;
+    category.value = item.category;
+    price.value = item.price === null ? "" : (item.price / 100).toFixed(2);
+    directPrice.value = item.direct_price === null ? "" : (item.direct_price / 100).toFixed(2);
+    save.textContent = "Enregistrer la modification";
+    cancel.hidden = false;
+    name.focus();
+  });
+
+  return {load,clear() {
+    revision++;
+    entries = [];
+    resetForm();
+    render();
+  }};
+};

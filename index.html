@@ -1659,7 +1659,7 @@ body{background:#030609 var(--rh-wood) center/650px repeat!important;color:#f2ef
 .recipe-preparation-picker{width:100%}
 tr.recipe-group-heading > th{text-align:left;background:#4f251c;color:#f8e8c9;font-weight:700}
 </style>
-<link rel="stylesheet" href="bastille-theme.css?v=smithfield-20261201">
+<link rel="stylesheet" href="bastille-theme.css?v=carte-20261201">
 <style>
 body.locked {overflow:hidden}
 #dashboardFinances[hidden], body:not(.is-admin) #dashboardFinances {display:none!important}
@@ -1732,6 +1732,7 @@ body.locked .app, .app[hidden], .bastille-gate[hidden], .bastille-gate [hidden] 
       <button data-view="westlegacy"><span class="ico">↗</span>Panel WestLegacy</button>
       <button data-view="inventory"><span class="ico">▦</span>Inventaire</button>
       <button data-view="pharmacy"><span class="ico">◇</span>Comptoir</button>
+      <button data-view="saloonMenu"><span class="ico" aria-hidden="true">❦</span>La Carte</button>
       <button data-view="movements"><span class="ico">⇄</span>Entrées / sorties</button>
       <button data-view="debts"><span class="ico">▧</span>Ardoise des impayés</button>
       <button data-view="craft"><span class="ico">⚒︎</span>Préparation</button>
@@ -1759,6 +1760,7 @@ body.locked .app, .app[hidden], .bastille-gate[hidden], .bastille-gate [hidden] 
       <button class="admin-only" data-view="recipes"><span class="ico">✎</span>Recettes</button>
       <button class="admin-only" data-view="staff"><span class="ico" aria-hidden="true">♟</span>Personnels du saloon</button>
       <button class="admin-only" id="settingsNav" data-view="settings"><span class="ico">⚙︎</span>Paramètres</button>
+      <button class="admin-only" data-view="manageSaloonMenu"><span class="ico" aria-hidden="true">✎</span>Gestion de la carte</button>
     </nav>
   </aside>
 
@@ -1952,6 +1954,38 @@ body.locked .app, .app[hidden], .bastille-gate[hidden], .bastille-gate [hidden] 
       </div>
     </section>
 
+
+    <section id="saloonMenu" class="view" aria-labelledby="saloonMenuTitle">
+      <article class="saloon-menu-sheet">
+        <header class="saloon-menu-masthead">
+          <p>Smithfield · Valentine, 1889</p>
+          <h2 id="saloonMenuTitle">La Carte</h2>
+        </header>
+        <p id="saloonMenuStatus" class="saloon-menu-status" role="status"></p>
+        <div id="saloonMenuSections" class="saloon-menu-sections"></div>
+      </article>
+    </section>
+
+    <section id="manageSaloonMenu" class="view" aria-labelledby="saloonMenuManagementTitle">
+      <div class="card">
+        <h3 id="saloonMenuManagementTitle" class="section-title">Gestion de la carte</h3>
+        <div class="card-body">
+          <form id="saloonMenuForm" class="saloon-menu-form">
+            <div class="field"><label for="saloonMenuName">Article</label><input id="saloonMenuName" maxlength="100" required></div>
+            <div class="field"><label for="saloonMenuCategory">Catégorie</label><select id="saloonMenuCategory" required></select></div>
+            <div class="field"><label for="saloonMenuPrice">Prix à la carte ($)</label><input id="saloonMenuPrice" type="number" inputmode="decimal" min="0" step="0.01"></div>
+            <div class="field"><label for="saloonMenuDirectPrice">Vente directe ($)</label><input id="saloonMenuDirectPrice" type="number" inputmode="decimal" min="0" step="0.01"></div>
+            <div class="form-actions">
+              <button id="saloonMenuSave" class="btn" type="submit">Ajouter à la carte</button>
+              <button id="saloonMenuCancel" class="btn secondary" type="button" hidden>Annuler la modification</button>
+            </div>
+          </form>
+          <p class="hint">Laisse un tarif vide si l’article n’est pas proposé par ce mode de vente.</p>
+          <p id="saloonMenuManagementStatus" class="saloon-menu-status" role="status"></p>
+          <div id="saloonMenuManagementEntries" class="saloon-menu-management-entries"></div>
+        </div>
+      </div>
+    </section>
 
     <section id="pharmacy" class="view">
       <div class="pharmacy-photo-scene">
@@ -2385,7 +2419,8 @@ body.locked .app, .app[hidden], .bastille-gate[hidden], .bastille-gate [hidden] 
 
 <script src="https://cdn.jsdelivr.net/npm/@supabase/supabase-js@2.119.2"></script>
 <script src="bastille-auth.js?v=1"></script>
-<script src="local-register.js?v=smithfield"></script>
+<script src="local-register.js?v=carte"></script>
+<script src="saloon-menu.js?v=1"></script>
 <script>
 (async function(){
   if (!window.supabase) {
@@ -2589,14 +2624,18 @@ $('navigationSave').addEventListener('click',async()=>{
  }catch(e){dbError(e);}finally{navigationSaving=false;$('navigationSave').disabled=false;}
 });
 
+  const adminViews = ["staff","settings","recipes","manageSaloonMenu"];
+  const saloonMenu = window.openSaloonMenu({db, canEdit:()=>isAdmin, money, esc, toast});
+
   function setView(id){
-    if (["staff","settings","recipes"].includes(id) && !isAdmin) id="dashboard";
+    if (adminViews.includes(id) && !isAdmin) id="dashboard";
     document.querySelectorAll(".view").forEach(v=>v.classList.toggle("active",v.id===id));
     document.querySelectorAll("#nav button,#privateNav button").forEach(b=>b.classList.toggle("active",b.dataset.view===id));
     const btn=document.querySelector(`#nav button[data-view="${id}"],#privateNav button[data-view="${id}"]`);
     $("pageTitle").textContent=btn?btn.textContent.trim():defaults.settings.name;
     if(id==="staff")renderTeam();
     if(id==="pharmacy")loadPharmacy();
+    if(id==="saloonMenu"||id==="manageSaloonMenu")saloonMenu.load();
     if(id==="debts"){
       setDebtDefaults(false);
       loadUnpaidDebts();
@@ -2717,6 +2756,7 @@ $('navigationSave').addEventListener('click',async()=>{
         };
       });
       renderAll();
+      if(document.querySelector("#saloonMenu.active, #manageSaloonMenu.active"))await saloonMenu.load();
       $("userName").textContent=account.profile()?.display_name||defaults.settings.name;
       setSync("Registre partagé à jour","ok");
     }catch(error){
@@ -4508,13 +4548,14 @@ $('navigationSave').addEventListener('click',async()=>{
     $("bastilleGateMessage").textContent = profile && !unlocked ? "Compte créé. La direction du saloon doit valider ton accès." : "";
     $("userRole").textContent = account.labels[profile?.grade] ?? "";
     if (!unlocked) {
+      saloonMenu.clear();
       setView("dashboard");
       return;
     }
     try {
       $("importBrowser").hidden = !isAdmin || !localStorage.getItem("la-bastille-register-v1");
     } catch (_) { $("importBrowser").hidden = true; }
-    if (!isAdmin && ["staff","settings","recipes"].includes(document.querySelector(".view.active")?.id)) setView("dashboard");
+    if (!isAdmin && adminViews.includes(document.querySelector(".view.active")?.id)) setView("dashboard");
     await loadLocalState(false,true);
     await loadNavigation();
     if (isAdmin && $("staff").classList.contains("active")) await renderTeam();

@@ -191,3 +191,6 @@ Conséquences :
 
 - Le fond du Comptoir occupe la largeur du bandeau et rejoint le bas de la navigation sur ordinateur. Son registre est affiché dans un cadre plus large et plus haut.
 - Les libellés du site affichent Smithfield et Valentine. Les anciens réglages de nom et de ville s’affichent sous les nouveaux libellés, et le format des sauvegardes reste compatible.
+
+- « La Carte » affiche les articles par catégorie, avec un prix à la carte et un prix de vente directe. Le Patron et les Co-patrons peuvent les ajouter, les modifier et les retirer depuis « Gestion de la carte », au bas de la navigation.
+- La carte est enregistrée dans les réglages partagés du registre et incluse dans les sauvegardes. Une sauvegarde antérieure reste importable.
