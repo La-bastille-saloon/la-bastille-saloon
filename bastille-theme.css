@@ -539,3 +539,9 @@ main .card.metric.accent .sub { color: var(--bastille-gold) !important; }
   font-size: 0.95rem;
 }
 .saloon-menu-row-actions { display: flex; flex-wrap: wrap; gap: 0.35rem; }
+
+/* Médaillon peint : dans la marge gauche du titre, sans déplacer la carte. */
+.saloon-menu-emblem-header { position:relative; }
+.saloon-menu-emblem { display:block; width:clamp(86px,10.5cqi,150px); height:auto; object-fit:contain; position:absolute; inset-inline-start:0; top:0; }
+@container (min-width: 46rem) and (max-width: 66rem) { .saloon-menu-emblem-header .saloon-menu-masthead { max-width:min(39rem,65%); } }
+@container (max-width: 45.999rem) { .saloon-menu-emblem-header { display:grid; grid-template-columns: minmax(64px,18%) minmax(0,1fr); align-items:start; gap:0.65rem; } .saloon-menu-emblem { position:static; width:100%; } .saloon-menu-emblem-header .saloon-menu-masthead { width:100%; min-width:0; } }

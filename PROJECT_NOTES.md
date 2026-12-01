@@ -214,3 +214,4 @@ Conséquences :
 - 2026-12-01 : favicon du Smithfield remplacé par une icône SVG de deux portes battantes western en bois, sur fond bordeaux et laiton, avec nouvelles références HTML pour éviter l'ancien cache.
 - 2026-12-01 : remplacement du monogramme SF de la navigation par le médaillon approuvé (béret noir simple, portes du saloon, bordure dorée), recadré et affiché en cercle sans fond extérieur. Favicon inchangé.
 - 2026-12-01 : le favicon utilise désormais le même médaillon au béret noir que le logo de la navigation.
+- 2026-12-01 : ajout du médaillon peinture à l’huile original détouré avec signature 1889 en haut à gauche de La Carte. Image WebP optimisée pour la taille d’affichage, tarifs et disposition des articles inchangés.
