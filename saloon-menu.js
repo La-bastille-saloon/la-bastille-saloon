@@ -16,6 +16,7 @@ window.openSaloonMenu = function ({db, canEdit, money, costDetail, esc, toast}) 
   const management = byId("saloonMenuManagementEntries");
   const categories = window.saloonMenuCategories;
   const labels = window.bastilleRecipeTypes;
+  const matchesArticle = window.saloonMenuMatchesArticle;
   const collator = new Intl.Collator("fr", {sensitivity:"base"});
   let entries = [];
   let catalog = [];
@@ -43,9 +44,10 @@ window.openSaloonMenu = function ({db, canEdit, money, costDetail, esc, toast}) 
   }
 
   function renderArticles(selection=article.value) {
-    const choices = catalog.slice();
     const edited = entries.find(item=>item.id===editingId);
-    if (edited && !choices.some(item=>item.id===edited.source_id)) {
+    const editedChoice = edited && catalog.find(item=>matchesArticle(edited,item));
+    const choices = catalog.filter(item=>item===editedChoice || !entries.some(entry=>matchesArticle(entry,item)));
+    if (edited && !editedChoice) {
       choices.push({id:"saved:"+edited.id,name:edited.name,group:"Article déjà sur la carte"});
     }
     const placeholder = new Option(choices.length ? "Choisir un article" : "Aucun article disponible","",true,true);
@@ -169,6 +171,7 @@ window.openSaloonMenu = function ({db, canEdit, money, costDetail, esc, toast}) 
       }
       entries = data;
       if (action === "save_saloon_menu_item" || editingId === args.id) resetForm();
+      else renderArticles();
       render();
       toast(success);
     } finally {
@@ -207,8 +210,7 @@ window.openSaloonMenu = function ({db, canEdit, money, costDetail, esc, toast}) 
       return;
     }
     editingId = item.id;
-    const choice = catalog.find(entry=>entry.id===item.source_id) ??
-      (!item.source_id ? catalog.find(entry=>collator.compare(entry.name,item.name)===0) : null);
+    const choice = catalog.find(entry=>matchesArticle(item,entry));
     renderArticles(choice?.id??"saved:"+item.id);
     category.value = item.category;
     price.value = item.price === null ? "" : (item.price / 100).toFixed(2);

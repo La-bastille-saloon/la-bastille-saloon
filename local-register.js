@@ -12,6 +12,11 @@ window.saloonMenuCategories = Object.freeze([
   "menu", "entree", "plat", "dessert", "boisson", "boisson_chaude", "alcool", "tabac", "autre"
 ]);
 
+const saloonMenuNameCollator = new Intl.Collator("fr", {sensitivity:"base"});
+window.saloonMenuMatchesArticle = (entry, article) => entry.source_id
+  ? entry.source_id === article.id
+  : saloonMenuNameCollator.compare(entry.name.trim(), article.name.trim()) === 0;
+
 function saloonMenuItem(item) {
   const {id, category, price, direct_price, source_id} = item ?? {};
   const name = typeof item?.name === "string" ? item.name.trim() : "";
@@ -281,6 +286,10 @@ window.openLocalRegister = function (remote) {
       const choice = find(saloonMenuCatalog(t),item.source_id);
       const retained = previous && item.source_id==="saved:"+previous.id;
       if (!choice && !retained) throw new Error("Choisis un article de la liste.");
+      if (choice && !(previous && window.saloonMenuMatchesArticle(previous,choice)) &&
+          entries.some(entry=>window.saloonMenuMatchesArticle(entry,choice))) {
+        throw new Error("Cet article figure déjà sur la carte.");
+      }
       const saved = saloonMenuItem({
         ...item, id:item.id||uid(), name:choice?.name??previous.name,
         source_id:choice?.id??previous.source_id
