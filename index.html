@@ -3049,7 +3049,8 @@ $('navigationSave').addEventListener('click',async()=>{
     const place=String(s.place||"").trim(), name=String(s.name||"").trim();
     const normalize=v=>v.normalize("NFD").replace(/\p{M}/gu,"").toLowerCase();
     const classify=v=>{
-      if(/\b(fermes?|ranchs?|ranches?|farm|farms|elevage|emerald)\b/.test(v))return "Fermes et ranchs";
+      if(/\b(ranchs?|ranches?|emerald)\b/.test(v))return "Ranchs";
+      if(/\b(fermes?|farm|farms|elevage)\b/.test(v))return "Fermes";
       if(/\b(chasse|chasseur|chasseurs|peche|pecheur|pecheurs|gibier|poissonnerie)\b/.test(v))return "Chasse et pêche";
       if(/\b(botaniqu\w*|herboristerie|herboriste|rathskeller)\b/.test(v))return "Botanique";
       if(/\b(distillerie|distillery|distillateur)\b/.test(v))return "Distillerie";
@@ -3061,7 +3062,7 @@ $('navigationSave').addEventListener('click',async()=>{
     return classify(normalize(place))||classify(normalize(name))||place||null;
   }
   function inventoryIngredientGroups(resources,suppliers){
-    const rank=["Fermes et ranchs","Chasse et pêche","Botanique","Distillerie","Tabac","Mines","General Store"];
+    const rank=["Fermes","Ranchs","Chasse et pêche","Botanique","Distillerie","Tabac","Mines","General Store"];
     const compare=(a,b)=>{
       const ai=rank.indexOf(a),bi=rank.indexOf(b);
       return (ai<0?rank.length:ai)-(bi<0?rank.length:bi)||a.localeCompare(b,"fr",{sensitivity:"base"});
