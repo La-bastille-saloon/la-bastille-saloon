@@ -149,9 +149,19 @@ main .card.metric.accent .sub { color: var(--bastille-gold) !important; }
 
 .dashboard-three { grid-template-columns: repeat(2, minmax(0, 1fr)) !important; }
 
+#pharmacy .pharmacy-photo-scene { background-color: var(--bastille-shadow); }
+
 #pharmacy .pharmacy-photo-bg {
-  object-fit: cover;
-  object-position: 66% center;
+  inset: 0;
+  width: 100%;
+  min-width: 0;
+  height: 100%;
+  transform: none;
+  object-position: 18% center;
+}
+
+@media (max-width: 1150px) {
+  #pharmacy .pharmacy-photo-bg { object-position: 74% center; }
 }
 
 :where(a, button, input, select, textarea):focus-visible {

@@ -186,3 +186,5 @@ Conséquences :
 - Bannière peinte du Smithfields d’après l’illustration fournie. Le panorama s’affiche en entier sur ordinateur et le cadrage se resserre sur la façade sur téléphone.
 - Paysage peint en arrière-plan du registre et de l’écran de connexion. Palette noyer, rouge patiné, laiton et papier crème.
 - Les changements concernent la présentation du registre.
+
+- Le Comptoir présente un intérieur de saloon peint à l’huile, inspiré des références fournies. Le cadrage s’adapte à la largeur de l’écran et les ventes utilisent le registre existant.
