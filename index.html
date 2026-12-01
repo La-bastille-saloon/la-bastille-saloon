@@ -2486,6 +2486,12 @@ body.locked .app, .app[hidden], .bastille-gate[hidden], .bastille-gate [hidden] 
   const exactMoney=n=>new Intl.NumberFormat("fr-FR",{minimumFractionDigits:2,maximumFractionDigits:8}).format(num(n))+" $";
   const costDetail=n=>Math.abs(n*100-Math.round(n*100))>1e-7 ? ` (exact : ${exactMoney(n)})` : "";
   const resourceNameText=value=>String(value??"").trim().toLocaleUpperCase("fr-FR");
+  function historyNote(movement){
+    const note=String(movement.note??"");
+    if(movement.movement_type!=="RETRAIT_STOCK")return note;
+    return note.replace(/^(Vente directe payée · coût à reverser au saloon) \[vente:[-a-z0-9]+:[-a-z0-9]{12,80}\]$/i,"$1");
+  }
+
   function resourceNoteFormatter(resources){
     const names=[...new Set(resources.map(r=>resourceNameText(r.name)).filter(Boolean))].sort((a,b)=>b.length-a.length);
     if(!names.length)return value=>String(value||"");
@@ -2779,7 +2785,7 @@ $('navigationSave').addEventListener('click',async()=>{
           total:isStockWithdrawal?Math.abs(num(h.quantity_delta))*withdrawalUnitCost:(h.unit_price==null?null:Math.abs(num(h.quantity_delta))*num(h.unit_price)),
           amount:(isCash||isDeliveryFee)?Math.abs(num(h.cash_delta)):null,
           productionUnitCost:h.production_unit_cost??null,
-          cashDelta:num(h.cash_delta),cashBalanceAfter:h.cash_balance_after==null?null:num(h.cash_balance_after),note:formatResourceNote(h.note),
+          cashDelta:num(h.cash_delta),cashBalanceAfter:h.cash_balance_after==null?null:num(h.cash_balance_after),note:formatResourceNote(historyNote(h)),
           actorName:h.actor_name||"Utilisateur inconnu"
         };
       });
