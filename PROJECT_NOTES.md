@@ -180,3 +180,9 @@ Conséquences :
 - Conservation des demi-centimes lors des calculs de préparations imbriquées et affichage de leur valeur exacte dans Recettes. L'inventaire et le tableau de bord valorisent les produits fabriqués au coût unitaire calculé ; les anciens retraits sans coût mémorisé utilisent un coût unitaire et non celui d'une fournée.
 - Les prix de référence des ressources sont synchronisés avec le moins cher des fournisseurs actifs ayant un tarif renseigné après ajout, modification ou suppression. Les tarifs fournisseurs non renseignés restent vides. Les commandes conservent le tarif du fournisseur choisi.
 - Vérification après correction : aucun écart entre prix de référence et tarif fournisseur minimal connu ; recalcul des 33 recettes et contrôle de syntaxe du script HTML. Eau sans prix (3 recettes concernées), café générique sans prix (inutilisé), tarifs de vente non renseignés. Aucun test navigateur authentifié effectué lors de cet audit. Aucun site médical modifié.
+
+## 1er décembre 2026 — Refonte visuelle du registre
+
+- Bannière peinte du Smithfields d’après l’illustration fournie. Le panorama s’affiche en entier sur ordinateur et le cadrage se resserre sur la façade sur téléphone.
+- Paysage peint en arrière-plan du registre et de l’écran de connexion. Palette noyer, rouge patiné, laiton et papier crème.
+- Les changements concernent la présentation du registre.

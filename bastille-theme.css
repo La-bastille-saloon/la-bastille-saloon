@@ -1,21 +1,60 @@
 :root {
-  --bastille-shadow: #160e0c;
-  --bastille-mahogany: #271711;
-  --bastille-wine: #581d27;
-  --bastille-brass: #b58a4e;
-  --bastille-gold: #ebc98a;
-  --bastille-cream: #f8ecdb;
+  --bastille-shadow: #1b1512;
+  --bastille-mahogany: #30221b;
+  --bastille-wine: #5d302c;
+  --bastille-brass: #be9863;
+  --bastille-gold: #ebce9d;
+  --bastille-cream: #fff0dc;
+  --bastille-paper: #f1e4ce;
+  --bastille-paper-field: #fff8eb;
+  --bastille-paper-ink: #302019;
+  --bastille-paper-muted: #604538;
+  --bastille-dark-muted: #e3c9ad;
+  --bastille-valley: url("assets/bastille-vallee.webp");
 }
 
 html { background: var(--bastille-shadow); }
 
 body {
-  background: radial-gradient(ellipse at 55% 0%, #48261c, var(--bastille-shadow) 72%) fixed !important;
+  background:
+    linear-gradient(180deg, #1b1512, #1b151266 45%, #1b151244) center bottom / 100% max(23.4rem, 33.34vw) no-repeat fixed,
+    var(--bastille-valley) center bottom / max(100%, 70rem) auto no-repeat fixed,
+    var(--bastille-shadow) !important;
   color: var(--bastille-cream) !important;
 }
 
+.bastille-gate {
+  background:
+    linear-gradient(180deg, #18141173, #18141159 50%, #1814113d),
+    var(--bastille-valley) center / cover no-repeat,
+    var(--bastille-shadow) !important;
+}
+
+.bastille-gate > .card {
+  background: var(--bastille-paper) !important;
+  border: 3px double var(--bastille-brass) !important;
+  border-image: none !important;
+  border-radius: 6px;
+  box-shadow: 0 16px 48px #18110ebb;
+  color: var(--bastille-paper-ink) !important;
+}
+
+.bastille-gate > .card > .card-body {
+  padding: clamp(18px, 5vw, 30px) !important;
+}
+
+#bastilleGateTitle {
+  color: var(--bastille-wine);
+  font: 700 clamp(36px, 7vw, 52px)/1 Georgia, serif;
+  border-bottom: 3px double var(--bastille-brass);
+  padding-bottom: 12px;
+}
+
+#bastilleGateMessage:empty { display: none; }
+#bastilleGateMessage { margin: 0.75rem 0 0; }
+
 .sidebar, .topbar {
-  background: linear-gradient(140deg, #442318, #241612 58%, #1b1110) !important;
+  background: linear-gradient(140deg, #403027, var(--bastille-mahogany) 58%, var(--bastille-shadow)) !important;
   border-color: var(--bastille-brass) !important;
   box-shadow: inset 0 0 0 3px #1b1110, inset 0 0 0 4px #b58a4e50, 0 4px 14px #0007 !important;
 }
@@ -40,7 +79,7 @@ body {
 
 .sidebar .nav button.active,
 .sidebar .nav button:hover {
-  background: linear-gradient(100deg, #682733, #361b1b) !important;
+  background: linear-gradient(100deg, var(--bastille-wine), #3b2521) !important;
   border-color: var(--bastille-brass) !important;
   box-shadow: inset 3px 0 var(--bastille-brass);
 }
@@ -53,74 +92,40 @@ body {
 }
 
 .topbar-bureau-shortcut, .btn:not(.ghost):not(.secondary):not(.good):not(.danger):not(:disabled) {
-  background: linear-gradient(#692934, #42161f) !important;
+  background: linear-gradient(var(--bastille-wine), #411f1c) !important;
   border-color: var(--bastille-brass) !important;
   color: var(--bastille-cream) !important;
 }
 
 #dashboard {
-  background: linear-gradient(150deg, #3b261e, #271912) !important;
+  background: linear-gradient(145deg, #30221be8, #1b1512ca) !important;
   border-color: var(--bastille-brass);
 }
 
 .bastille-hero {
-  display: grid;
-  position: relative;
-  align-items: end;
-  isolation: isolate;
   overflow: hidden;
-  min-height: 235px;
-  aspect-ratio: 2.95;
   margin: 0 0 12px;
-  padding: clamp(18px, 3.7vw, 58px);
   border: 3px double var(--bastille-brass);
-  border-radius: 5px;
+  border-radius: 6px;
   background: var(--bastille-shadow);
-  color: var(--bastille-cream);
-}
-
-.bastille-hero img, .bastille-hero::after {
-  position: absolute;
-  inset: 0;
-  width: 100%;
-  height: 100%;
+  box-shadow: 0 6px 18px #130e0a66;
 }
 
 .bastille-hero img {
-  object-fit: cover;
-  object-position: center 12%;
-  z-index: -2;
-}
-
-.bastille-hero::after {
-  content: "";
-  background: linear-gradient(0deg, #130b08ed, transparent 70%), linear-gradient(90deg, #160d09aa, transparent 64%);
-  z-index: -1;
-}
-
-.bastille-hero h2 {
-  margin: 0;
-  color: var(--bastille-cream);
-  font: 700 clamp(34px, 5vw, 79px)/.98 Georgia, "Times New Roman", serif;
-  text-shadow: 0 2px 8px #0d0706;
-}
-
-.bastille-hero p {
-  margin: 10px 0 0;
-  color: var(--bastille-gold);
-  font: 700 clamp(10px, 1.2vw, 13px)/1.2 Georgia, serif;
-  letter-spacing: .18em;
-  text-transform: uppercase;
+  display: block;
+  width: 100%;
+  height: auto;
 }
 
 main .section-title,
 main .sd-dashboard-bottom > .sd-orders-overview .section-title {
-  background: linear-gradient(100deg, #58232b, #2b1713) !important;
+  background: linear-gradient(100deg, var(--bastille-wine), var(--bastille-mahogany)) !important;
   border-bottom-color: var(--bastille-brass) !important;
   color: var(--bastille-cream) !important;
 }
 
 main .section-title small { color: var(--bastille-gold) !important; }
+main .card th { background-color: var(--bastille-wine) !important; }
 main .card .section-title::before,
 main .metric .label::before { display: none !important; }
 
@@ -133,7 +138,7 @@ main .card.metric .label { align-items: start; }
 main .metric .value { white-space: normal; }
 
 main .card.metric.accent {
-  background: linear-gradient(140deg, #692934, #3e171d) !important;
+  background: linear-gradient(140deg, var(--bastille-wine), #38211e) !important;
   border: 1px solid var(--bastille-brass) !important;
   border-image: none !important;
   padding: 14px 29px !important;
@@ -156,21 +161,16 @@ main .card.metric.accent .sub { color: var(--bastille-gold) !important; }
 
 @media (max-width: 700px) {
   .dashboard-three { grid-template-columns: 1fr !important; }
-  .bastille-hero { aspect-ratio: 1.55; padding: 20px; }
-  .bastille-hero img { object-position: 44% center; }
+  .bastille-hero img {
+    aspect-ratio: 1.5;
+    object-fit: cover;
+    object-position: 94% center;
+  }
   main .card.metric.accent { padding: 14px 18px !important; }
 }
 
 /* Keep the parchment frame and give the text a predictable background. */
 @media screen {
-  :root {
-    --bastille-paper: #f5e8cf;
-    --bastille-paper-field: #fff7e8;
-    --bastille-paper-ink: #302019;
-    --bastille-paper-muted: #604538;
-    --bastille-dark-muted: #e3c9ad;
-  }
-
   main .card > .card-body,
   main .card.metric,
   .sidebar .telegram {
@@ -180,7 +180,7 @@ main .card.metric.accent .sub { color: var(--bastille-gold) !important; }
     color: var(--bastille-paper-ink);
   }
 
-  main .card.metric.accent { background: linear-gradient(140deg, #692934, #3e171d) !important; }
+  main .card.metric.accent { background: linear-gradient(140deg, var(--bastille-wine), #38211e) !important; }
 
   .card .card-body :is(.hint, .muted, .empty),
   .card .field label,
@@ -262,10 +262,6 @@ main .card.metric.accent .sub { color: var(--bastille-gold) !important; }
     box-shadow: none;
   }
 
-  .bastille-hero::after {
-    background: linear-gradient(0deg, #130b08f5, #130b08a8 38%, transparent 80%),
-                linear-gradient(90deg, #160d09aa, transparent 64%);
-  }
 }
 
 .bastille-team-row {
