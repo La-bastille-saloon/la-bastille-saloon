@@ -13,7 +13,7 @@ window.saloonMenuCategories = Object.freeze([
 ]);
 
 function saloonMenuItem(item) {
-  const {id, category, price, direct_price} = item ?? {};
+  const {id, category, price, direct_price, source_id} = item ?? {};
   const name = typeof item?.name === "string" ? item.name.trim() : "";
   const validPrice = value => value === null || (Number.isSafeInteger(value) && value >= 0);
   if (typeof id !== "string" || !id || !name || name.length > 100 ||
@@ -21,7 +21,40 @@ function saloonMenuItem(item) {
       !validPrice(price) || !validPrice(direct_price) || (price === null && direct_price === null)) {
     throw new Error("Indique un article, une catégorie et au moins un prix valide.");
   }
-  return {id, name, category, price, direct_price};
+  return {id, name, category, price, direct_price, ...(typeof source_id === "string" && source_id ? {source_id} : {})};
+}
+
+function saloonMenuCatalog(tables) {
+  const normalize = value => String(value??"").normalize("NFD").replace(/\p{M}/gu,"").toLowerCase();
+  const isPureAlcohol = value => /\balcool[\s-]+pur\b/.test(normalize(value));
+  const resources = new Map(tables.resources.filter(resource=>resource.active).map(resource=>[resource.id,resource]));
+  const catalog = new Map();
+  const add = (key,id,name,category,group) => {
+    if (name && !isPureAlcohol(name) && !catalog.has(key)) catalog.set(key,{id,name,category,group});
+  };
+  for (const recipe of tables.recipes.filter(recipe=>recipe.active)) {
+    const name = resources.get(recipe.product_resource_id)?.name ||
+      String(recipe.name??"").replace(/^(?:__NON_PHARMACY__:|__NO_QUICK_STOCK__:)+/,"");
+    const category = window.saloonMenuCategories.includes(recipe.recipe_type) ? recipe.recipe_type : "autre";
+    add(recipe.product_resource_id||recipe.id,"recipe:"+recipe.id,name,category,"Recettes");
+  }
+  const distillery = new Set();
+  const tobacco = new Set();
+  for (const supplier of tables.suppliers.filter(supplier=>supplier.active)) {
+    const place = normalize(supplier.location);
+    if (/\bdistillerie\b/.test(place)) distillery.add(supplier.resource_id);
+    if (/\btabac\b/.test(place)) tobacco.add(supplier.resource_id);
+  }
+  for (const resource of resources.values()) {
+    const name = normalize(resource.name);
+    if (distillery.has(resource.id) && (resource.category===window.bastilleAlcoholResale ||
+        /\b(absinthe|biere|champagne|cognac|kirsch|rhum|vin|vodka|whisk(?:y|ey)|amaro|liqueur|eau-de-vie|gin|brandy|porto|tequila|cidre)\b/.test(name))) {
+      add(resource.id,"resource:"+resource.id,resource.name,"alcool","Alcools de la Distillerie");
+    } else if (tobacco.has(resource.id) || /\b(tabacs?|cigares?|cigarettes?|cigarillos?|pipes?|allumettes?)\b/.test(name)) {
+      add(resource.id,"resource:"+resource.id,resource.name,"tabac","Tabac et pipes");
+    }
+  }
+  return [...catalog.values()];
 }
 
 window.bastilleIngredientCost = function ingredientCost(id, ingredientsOf, priceOf, path = new Set()) {
@@ -223,6 +256,7 @@ window.openLocalRegister = function (remote) {
   })));
   const queries = {
     get_saloon_menu:t=>t.cabinet_state[0].menu_items??[],
+    get_saloon_menu_catalog:saloonMenuCatalog,
     get_fabrication_plans:t=>t.fabrication_plans,
     get_orders_v2:t=>t.orders,
     get_recipe_pricing:prices,
@@ -234,8 +268,15 @@ window.openLocalRegister = function (remote) {
     save_saloon_menu_item(t,{item}) {
       const cabinet = t.cabinet_state[0];
       const entries = cabinet.menu_items ?? [];
-      const saved = saloonMenuItem({...item, id:item.id || uid()});
-      if (item.id && !find(entries,item.id)) throw new Error("Cet article a été retiré de la carte.");
+      const previous = find(entries,item.id);
+      if (item.id && !previous) throw new Error("Cet article a été retiré de la carte.");
+      const choice = find(saloonMenuCatalog(t),item.source_id);
+      const retained = previous && item.source_id==="saved:"+previous.id;
+      if (!choice && !retained) throw new Error("Choisis un article de la liste.");
+      const saved = saloonMenuItem({
+        ...item, id:item.id||uid(), name:choice?.name??previous.name,
+        source_id:choice?.id??previous.source_id
+      });
       cabinet.menu_items = entries.filter(entry => entry.id !== saved.id).concat(saved);
       return cabinet.menu_items;
     },

@@ -3,7 +3,7 @@
 window.openSaloonMenu = function ({db, canEdit, money, esc, toast}) {
   const byId = id => document.getElementById(id);
   const form = byId("saloonMenuForm");
-  const name = byId("saloonMenuName");
+  const article = byId("saloonMenuName");
   const category = byId("saloonMenuCategory");
   const price = byId("saloonMenuPrice");
   const directPrice = byId("saloonMenuDirectPrice");
@@ -17,6 +17,7 @@ window.openSaloonMenu = function ({db, canEdit, money, esc, toast}) {
   const labels = window.bastilleRecipeTypes;
   const collator = new Intl.Collator("fr", {sensitivity:"base"});
   let entries = [];
+  let catalog = [];
   let editingId = null;
   let revision = 0;
   let busy = false;
@@ -25,11 +26,31 @@ window.openSaloonMenu = function ({db, canEdit, money, esc, toast}) {
   const formatPrice = cents => cents === null ? "—" : money(cents / 100);
   const cents = input => input.value === "" ? null : Math.round(input.valueAsNumber * 100);
 
+  function renderArticles(selection=article.value) {
+    const choices = catalog.slice();
+    const edited = entries.find(item=>item.id===editingId);
+    if (edited && !choices.some(item=>item.id===edited.source_id)) {
+      choices.push({id:"saved:"+edited.id,name:edited.name,group:"Article déjà sur la carte"});
+    }
+    const placeholder = new Option(choices.length ? "Choisir un article" : "Aucun article disponible","",true,true);
+    placeholder.disabled = true;
+    article.replaceChildren(placeholder);
+    for (const group of new Set(choices.map(item=>item.group))) {
+      const options = document.createElement("optgroup");
+      options.label = group;
+      options.append(...choices.filter(item=>item.group===group)
+        .sort((a,b)=>collator.compare(a.name,b.name)).map(item=>new Option(item.name,item.id)));
+      article.append(options);
+    }
+    if (choices.some(item=>item.id===selection)) article.value = selection;
+  }
+
   function resetForm() {
     editingId = null;
     form.reset();
     save.textContent = "Ajouter à la carte";
     cancel.hidden = true;
+    renderArticles("");
   }
 
   function render() {
@@ -73,14 +94,20 @@ window.openSaloonMenu = function ({db, canEdit, money, esc, toast}) {
     if (busy) return;
     const current = ++revision;
     if (!entries.length) publicStatus.textContent = managementStatus.textContent = "Chargement de la carte…";
-    const {data,error} = await db.rpc("get_saloon_menu");
+    const [{data,error}, choices] = await Promise.all([
+      db.rpc("get_saloon_menu"),
+      canEdit() ? db.rpc("get_saloon_menu_catalog") : {data:[]}
+    ]);
     if (current !== revision) return;
     if (error) {
       publicStatus.textContent = managementStatus.textContent = "Impossible de charger la carte.";
       return;
     }
     entries = data;
+    catalog = choices.data??[];
+    renderArticles();
     render();
+    if (choices.error) managementStatus.textContent = "Impossible de charger la liste des articles.";
   }
 
   async function change(action, args, success) {
@@ -105,12 +132,17 @@ window.openSaloonMenu = function ({db, canEdit, money, esc, toast}) {
     }
   }
 
+  article.addEventListener("change",()=>{
+    const choice = catalog.find(item=>item.id===article.value);
+    if (choice) category.value = choice.category;
+  });
+
   form.addEventListener("submit",event=>{
     event.preventDefault();
     if (!canEdit() || busy) return;
-    const item = {id:editingId,name:name.value.trim(),category:category.value,price:cents(price),direct_price:cents(directPrice)};
-    if (!item.name || (item.price === null && item.direct_price === null)) {
-      managementStatus.textContent = "Indique le nom de l’article et au moins un prix.";
+    const item = {id:editingId,source_id:article.value,category:category.value,price:cents(price),direct_price:cents(directPrice)};
+    if (!item.source_id || (item.price === null && item.direct_price === null)) {
+      managementStatus.textContent = "Choisis un article et indique au moins un prix.";
       return;
     }
     change("save_saloon_menu_item",{item},editingId ? "Article modifié." : "Article ajouté à la carte.");
@@ -129,18 +161,21 @@ window.openSaloonMenu = function ({db, canEdit, money, esc, toast}) {
       return;
     }
     editingId = item.id;
-    name.value = item.name;
+    const choice = catalog.find(entry=>entry.id===item.source_id) ??
+      (!item.source_id ? catalog.find(entry=>collator.compare(entry.name,item.name)===0) : null);
+    renderArticles(choice?.id??"saved:"+item.id);
     category.value = item.category;
     price.value = item.price === null ? "" : (item.price / 100).toFixed(2);
     directPrice.value = item.direct_price === null ? "" : (item.direct_price / 100).toFixed(2);
     save.textContent = "Enregistrer la modification";
     cancel.hidden = false;
-    name.focus();
+    article.focus();
   });
 
   return {load,clear() {
     revision++;
     entries = [];
+    catalog = [];
     resetForm();
     render();
   }};
