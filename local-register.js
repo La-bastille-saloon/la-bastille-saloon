@@ -421,7 +421,14 @@ window.openLocalRegister = function (remote) {
       Object.assign(row,{status:"livre",delivery_fee:fee,delivered_at:now()});
       return true;
     },
-    delete_order(t,p) { openOrder(t,p.p_order_id); t.orders=t.orders.filter(row=>row.id!==p.p_order_id); return true; },
+    delete_orders(t,{p_order_ids:ids}) {
+      if (!Array.isArray(ids) || !ids.length) throw new Error("Sélectionne les commandes à effacer.");
+      const selected=new Set(ids);
+      for (const id of selected) openOrder(t,id);
+      t.orders=t.orders.filter(row=>!selected.has(row.id));
+      return selected.size;
+    },
+    delete_order(t,p) { mutations.delete_orders(t,{p_order_ids:[p.p_order_id]}); return true; },
     admin_set_recipe_pricing(t,p) {
       put(t.pricing,"product_resource_id",p.p_product_resource_id,{pharmacy_price:p.p_pharmacy_price,recommended_price:p.p_recommended_price,cabinet_return:p.p_cabinet_return});
       return true;

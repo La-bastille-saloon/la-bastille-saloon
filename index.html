@@ -397,7 +397,10 @@
   .orders-form .field{min-width:0}
   .orders-form .btn{height:42px}
   .orders-table .order-select-cell{text-align:center;width:54px}
-  .orders-table .order-select{width:18px;height:18px;accent-color:#ac9474}
+  .orders-table .order-select{appearance:none;display:inline-grid;place-items:center;vertical-align:middle;width:18px;height:18px;margin:0;padding:0;border:1px solid #8b6b4c;border-radius:50%;background:#fffaf0;cursor:pointer}
+  .orders-table .order-select:checked::after{content:"";width:10px;height:10px;border-radius:50%;background:#612d29}
+  .orders-table .order-select:focus-visible{outline:2px solid #612d29;outline-offset:3px}
+  @media(forced-colors:active){.orders-table .order-select{appearance:auto}}
   .orders-table .order-fee{min-width:110px}
   .orders-table .order-status{min-width:128px;font-weight:bold;border-width:1px}
   .orders-table .order-status.status-a-commander{color:#e8dfd3;border-color:rgba(171,147,116,.68);background:rgba(81,29,38,.72)}
@@ -1901,7 +1904,7 @@ body.locked .app, .app[hidden], .bastille-gate[hidden], .bastille-gate [hidden] 
           </div>
 
           <div class="form-actions">
-            <button class="btn danger" id="deleteSelectedOrder" type="button">Effacer la commande sélectionnée</button>
+            <button class="btn danger" id="deleteSelectedOrder" type="button" disabled>Effacer la sélection</button>
           </div>
           <p class="hint">Une commande « À commander » attend encore sa prise en charge. La date et l’heure de livraison sont facultatives et peuvent être ajoutées ou modifiées tant que la commande n’est pas livrée. Le stock et la caisse ne sont modifiés qu’au passage en « Livré ».</p>
         </div>
@@ -2444,7 +2447,7 @@ body.locked .app, .app[hidden], .bastille-gate[hidden], .bastille-gate [hidden] 
 
 <script src="https://cdn.jsdelivr.net/npm/@supabase/supabase-js@2.119.2"></script>
 <script src="bastille-auth.js?v=staff-remove-v2"></script>
-<script src="local-register.js?v=commandes-cuisines-groupees"></script>
+<script src="local-register.js?v=commandes-selection-multiple"></script>
 <script src="saloon-menu.js?v=10"></script>
 <script src="direct-sale.js?v=1"></script>
 <script>
@@ -2864,9 +2867,19 @@ $('navigationSave').addEventListener('click',async()=>{
     total.value=money(Math.max(0,num(qty.value))*orderUnitPrice(ingredient.value,supplier.value));
   }
 
+  let deletingOrders=false;
+  const selectedOrderIds=()=>[...document.querySelectorAll("#ordersBody .order-select:checked")].map(input=>input.value);
+  function updateOrderSelection(){
+    const count=selectedOrderIds().length;
+    const button=$("deleteSelectedOrder");
+    button.disabled=deletingOrders||!count;
+    button.textContent=count?`Effacer ${count} commande${count===1?"":"s"}`:"Effacer la sélection";
+  }
+
   function renderOrders(){
     const body=$("ordersBody");
     if(!body)return;
+    const selected=new Set(selectedOrderIds());
     const isOutstanding=o=>o.status==="a_commander"||o.status==="en_cours";
     const amountToPay=o=>num(o.totalPrice)+num(o.deliveryFee);
     const outstandingTotal=state.orders
@@ -2876,6 +2889,7 @@ $('navigationSave').addEventListener('click',async()=>{
     if(!state.orders.length){
       body.innerHTML='<tr><td colspan="10" class="empty">Aucune commande enregistrée.</td></tr>';
       fillOrderIngredients();
+      updateOrderSelection();
 
       return;
     }
@@ -2909,8 +2923,9 @@ $('navigationSave').addEventListener('click',async()=>{
         ? `<input class="order-schedule-input order-start-time" type="time" value="${esc(o.deliveryTime?String(o.deliveryTime).slice(0,5):"")}" aria-label="Heure de livraison">`
         : esc(time);
       const statusClass=pending?"status-a-commander":(delivered?"status-livre":"status-en-cours");
-      return `<tr data-order-id="${esc(o.id)}" data-order-status="${esc(o.status)}">
-        <td class="order-select-cell"><input class="order-select" type="radio" name="selectedOrder" value="${esc(o.id)}" aria-label="Sélectionner la commande"></td>
+      const checked=!delivered&&selected.has(o.id);
+      return `<tr data-order-id="${esc(o.id)}" data-order-status="${esc(o.status)}"${checked?' class="order-selected"':""}>
+        <td class="order-select-cell">${delivered?"—":`<input class="order-select" type="checkbox" value="${esc(o.id)}" aria-label="Sélectionner la commande de ${esc(o.resourceName)}"${checked?" checked":""}>`}</td>
         <td>${dateCell}</td>
         <td>${timeCell}</td>
         <td class="resource-name">${esc(o.resourceName)}</td>
@@ -2955,6 +2970,7 @@ $('navigationSave').addEventListener('click',async()=>{
         </tr>${group.orders.map(renderOrderRow).join("")}`;
       }).join("");
     fillOrderIngredients();
+    updateOrderSelection();
 
   }
 
@@ -3913,7 +3929,8 @@ $('navigationSave').addEventListener('click',async()=>{
     const current=tr.dataset.orderStatus;
 
     if(e.target.matches(".order-select")){
-      document.querySelectorAll("#ordersBody tr").forEach(row=>row.classList.toggle("order-selected",row===tr));
+      tr.classList.toggle("order-selected",e.target.checked);
+      updateOrderSelection();
       return;
     }
 
@@ -4009,22 +4026,19 @@ $('navigationSave').addEventListener('click',async()=>{
   });
 
   $("deleteSelectedOrder").addEventListener("click",async()=>{
-    const selected=document.querySelector('#ordersBody .order-select:checked');
-    if(!selected){toast("Sélectionne d'abord une commande à effacer.");return;}
-    const tr=selected.closest("tr[data-order-id]");
-    const id=tr.dataset.orderId;
-    const order=state.orders.find(o=>o.id===id);
-    const delivered=order?.status==="livre";
-    const msg=delivered
-      ? `Effacer la ligne de commande « ${order?.resourceName||""} » ?\n\nLe stock, la caisse et l'historique déjà validés resteront inchangés.`
-      : `Effacer la commande en cours « ${order?.resourceName||""} » ?`;
-    if(!confirm(msg))return;
+    const ids=selectedOrderIds();
+    if(deletingOrders||!ids.length)return;
+    const count=ids.length;
+    if(!confirm(count===1?"Effacer la commande sélectionnée ?":`Effacer les ${count} commandes sélectionnées ?`))return;
+    deletingOrders=true;
+    updateOrderSelection();
     try{
-      const {error}=await db.rpc("delete_order",{p_order_id:id});
+      const {error}=await db.rpc("delete_orders",{p_order_ids:ids});
       if(error)throw error;
-      await loadLocalState();
-      toast("Commande effacée du tableau.");
+      await loadLocalState(false,true);
+      toast(count===1?"Commande effacée.":`${count} commandes effacées.`);
     }catch(err){dbError(err);}
+    finally{deletingOrders=false;updateOrderSelection();}
   });
 
   $("saveInventory").addEventListener("click",async()=>{

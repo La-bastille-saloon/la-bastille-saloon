@@ -221,3 +221,4 @@ Conséquences :
 - L’Historique masque la référence technique des ventes directes dans la note affichée. La référence enregistrée sert à reconnaître une validation de paiement déjà traitée.
 - Les Cuisines cumule les ingrédients communs aux recettes planifiées avant de déduire le stock et les commandes ouvertes. La quantité saisie correspond à des fournées de deux portions.
 - Les Cuisines cumule les quantités sur une ligne « À commander » pour un même produit, fournisseur et tarif unitaire. Les commandes manuelles du tableau de bord gardent leur propre ligne.
+- Le tableau des commandes permet de sélectionner plusieurs commandes ouvertes à la fois avec les sélecteurs ronds et de les supprimer en une seule opération.
