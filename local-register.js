@@ -278,6 +278,35 @@ window.openLocalRegister = function (remote) {
     get_bureau_messages:(t,p)=>t.bureau_messages.slice(-p.p_limit),
   };
   const mutations = {
+    rename_supplier_product(t,{id, previous_name, name}) {
+      const product = find(t.resources,id);
+      if (!product?.active || !t.suppliers.some(supplier=>supplier.active && supplier.resource_id===id)) {
+        throw new Error("Produit fournisseur introuvable.");
+      }
+      const normalize = value => String(value??"").trim().toLocaleUpperCase("fr-FR");
+      const newName = normalize(name);
+      const oldName = normalize(product.name);
+      if (!newName || newName.length>100) throw new Error("Saisis un nom de 1 à 100 caractères.");
+      if (normalize(previous_name)!==oldName) throw new Error("Le nom a changé. Actualise le registre puis réessaie.");
+      if (t.resources.some(resource=>resource.id!==id && normalize(resource.name)===newName)) {
+        throw new Error("Un autre produit porte déjà ce nom.");
+      }
+
+      const sourceIds = new Set(["resource:"+id]);
+      for (const recipe of t.recipes.filter(recipe=>recipe.product_resource_id===id)) {
+        const flags = recipe.name.match(/^(?:(?:__NON_PHARMACY__|__NO_QUICK_STOCK__):)*/)[0];
+        recipe.name = flags+newName;
+        sourceIds.add("recipe:"+recipe.id);
+      }
+      const uniqueOldName = !t.resources.some(resource=>resource.id!==id && normalize(resource.name)===oldName);
+      for (const entry of t.cabinet_state[0].menu_items??[]) {
+        if (entry.source_id ? sourceIds.has(entry.source_id) : uniqueOldName && normalize(entry.name)===oldName) {
+          entry.name = newName;
+        }
+      }
+      product.name = newName;
+      return true;
+    },
     save_saloon_menu_item(t,{item}) {
       const cabinet = t.cabinet_state[0];
       const entries = cabinet.menu_items ?? [];

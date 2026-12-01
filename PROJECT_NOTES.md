@@ -201,3 +201,4 @@ Conséquences :
 - La Carte adopte une mise en page imprimée, avec les boissons, les alcools et le tabac à gauche et les menus, les entrées, les plats et les desserts à droite. Les articles sont présentés en listes, avec des pointillés menant aux deux tarifs.
 - La carte suit le croquis du saloon avec une colonne boissons sur toute la hauteur, les menus et le portrait de la façade au centre, les entrées et les plats à droite, puis les desserts et le tabac en bas. Les polices Rye et IM Fell English sont servies localement avec leurs licences.
 - La gestion de la carte retire les articles déjà ajoutés de la liste de sélection. Ils restent modifiables depuis leur ligne et redeviennent disponibles s’ils sont retirés.
+- Dans Fournisseurs, la direction peut renommer un produit. Le registre conserve son identifiant, ses tarifs, ses fournisseurs et son stock, puis actualise son nom dans les recettes et sur la carte.

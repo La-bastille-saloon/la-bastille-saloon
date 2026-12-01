@@ -1136,12 +1136,14 @@
 .supplier-place-heading .supplier-delete-place{height:34px;padding:0 10px;font-size:11px;line-height:1;flex-shrink:0}
 .supplier-ingredient-cell{display:flex;align-items:center;justify-content:space-between;gap:8px}
 .supplier-ingredient-cell span{text-transform:uppercase}
+.supplier-product-actions{display:flex;align-items:center;gap:6px;flex-shrink:0}
+.supplier-rename-product{padding:5px 8px;white-space:nowrap}
 .supplier-delete-ingredient{flex:0 0 auto;width:30px;height:30px;min-width:30px;padding:0;font-size:18px;line-height:1}
 .supplier-add-dialog{width:min(520px,92vw);max-height:90vh;overflow:auto;background:var(--panel,#261719);color:inherit;border:1px solid currentColor;border-radius:8px;padding:24px}
 .supplier-add-dialog::backdrop{background:#000a}
 .supplier-add-dialog .field{margin-top:14px}
 .supplier-add-dialog input,.supplier-add-dialog select{width:100%}
-#supplierAddError{color:#ffb5a8;white-space:pre-wrap}
+#supplierAddError,#supplierRenameError{color:#ffb5a8;white-space:pre-wrap}
 
 
 .book-editor-section{margin:20px 0;padding-top:14px;border-top:1px solid #b79a6055}
@@ -2406,6 +2408,19 @@ body.locked .app, .app[hidden], .bastille-gate[hidden], .bastille-gate [hidden] 
 
 <dialog id="navigationDialog" class="book-dialog" aria-labelledby="navigationTitle"><h3 id="navigationTitle">Organiser le menu</h3><p>Déplace les rubriques avec les flèches. L’ordre est enregistré dans ce navigateur.</p><ol id="navigationList"></ol><div class="book-toolbar"><button id="navigationSave" class="btn good" type="button">Enregistrer l’ordre</button><button id="navigationDefault" class="btn secondary" type="button">Ordre initial</button><button id="navigationCancel" class="btn secondary" type="button">Annuler</button></div></dialog>
 
+<dialog id="supplierRenameDialog" class="supplier-add-dialog" aria-labelledby="supplierRenameTitle">
+  <form id="supplierRenameForm">
+    <h3 id="supplierRenameTitle">Renommer le produit</h3>
+    <div class="field"><label for="supplierRenameName">Nom du produit</label><input id="supplierRenameName" maxlength="100" required autofocus></div>
+    <p class="hint">Ce nom est utilisé dans l’inventaire et sur toutes les fiches fournisseur de ce produit.</p>
+    <p id="supplierRenameError" role="alert"></p>
+    <div class="form-actions">
+      <button id="supplierRenameCancel" class="btn secondary" type="button">Annuler</button>
+      <button id="supplierRenameSave" class="btn" type="submit">Enregistrer le nom</button>
+    </div>
+  </form>
+</dialog>
+
 <dialog id="supplierAddDialog" class="supplier-add-dialog">
   <form id="supplierAddForm">
     <h3 id="supplierAddTitle">Ajouter un ingrédient</h3>
@@ -2424,7 +2439,7 @@ body.locked .app, .app[hidden], .bastille-gate[hidden], .bastille-gate [hidden] 
 
 <script src="https://cdn.jsdelivr.net/npm/@supabase/supabase-js@2.119.2"></script>
 <script src="bastille-auth.js?v=1"></script>
-<script src="local-register.js?v=carte-articles-uniques"></script>
+<script src="local-register.js?v=fournisseurs-renommer"></script>
 <script src="saloon-menu.js?v=8"></script>
 <script>
 (async function(){
@@ -3230,7 +3245,11 @@ $('navigationSave').addEventListener('click',async()=>{
         const savedPlace=(s.place||"").trim();
         const rowPlace=savedPlace;
         return `<tr data-id="${esc(s.dbId)}" data-db-id="${esc(s.dbId)}" data-resource-id="${esc(s.resourceId)}" data-place="${esc(rowPlace)}">
-          <td class="resource-name"><div class="supplier-ingredient-cell"><span>${esc(r?.name||s.resourceId)}</span>${isAdmin?`<button class="btn danger supplier-delete-ingredient" type="button" data-id="${esc(s.dbId)}" data-resource-id="${esc(s.resourceId)}" data-place="${esc(rowPlace)}" data-name="${esc(r?.name||s.resourceId)}" aria-label="Supprimer ${esc(r?.name||s.resourceId)} de ce lieu" title="Supprimer cet ingrédient du lieu">×</button>`:""}</div></td>
+          <td class="resource-name"><div class="supplier-ingredient-cell"><span>${esc(r?.name||s.resourceId)}</span>${isAdmin?`
+            <div class="supplier-product-actions">
+              ${r?`<button class="btn secondary supplier-rename-product" type="button" data-resource-id="${esc(r.id)}" aria-label="Renommer ${esc(r.name)}">Renommer</button>`:""}
+              <button class="btn danger supplier-delete-ingredient" type="button" data-id="${esc(s.dbId)}" data-resource-id="${esc(s.resourceId)}" data-place="${esc(rowPlace)}" data-name="${esc(r?.name||s.resourceId)}" aria-label="Supprimer ${esc(r?.name||s.resourceId)} de ce lieu" title="Supprimer cet ingrédient du lieu">×</button>
+            </div>`:""}</div></td>
           <td><div class="currency-input"><input class="sup-price"${readOnly} type="number" min="0" step="0.01" value="${s.unitPrice==null?"":num(s.unitPrice).toFixed(2)}" placeholder="Non renseigné"></div></td>
           <td><input class="sup-name"${readOnly} value="${esc(s.name)}"></td>
           <td><div class="telegram-cell"><input class="sup-telegram"${readOnly} value="${esc(s.telegram)}" placeholder="Ex. RH6536"><button class="btn ghost copy-telegram-btn" type="button" title="Copier le télégramme" aria-label="Copier le télégramme">⧉</button></div></td>
@@ -4282,6 +4301,20 @@ $('navigationSave').addEventListener('click',async()=>{
     const addButton=e.target.closest(".supplier-add-ingredient");
     if(addButton){openSupplierAdd(addButton.dataset.place);return;}
 
+    const rename=e.target.closest(".supplier-rename-product");
+    if(rename){
+      const product=res(rename.dataset.resourceId);
+      if(!isAdmin || !product)return;
+      const dialog=$("supplierRenameDialog");
+      dialog.dataset.resourceId=product.id;
+      dialog.dataset.previousName=product.name;
+      $("supplierRenameError").textContent="";
+      $("supplierRenameName").value=product.name;
+      dialog.showModal();
+      $("supplierRenameName").select();
+      return;
+    }
+
     const deleteIngredient=e.target.closest(".supplier-delete-ingredient");
     if(deleteIngredient){
       if(!isAdmin){toast("Action réservée à l’administrateur.");return;}
@@ -4318,6 +4351,38 @@ $('navigationSave').addEventListener('click',async()=>{
         toast("Lieu fournisseur supprimé.");
       }catch(err){dbError(err,"Impossible de supprimer ce lieu fournisseur.");}
       finally{deletePlace.disabled=false;}
+    }
+  });
+  $("supplierRenameCancel").addEventListener("click",()=>$("supplierRenameDialog").close());
+  $("supplierRenameDialog").addEventListener("cancel",e=>{
+    if($("supplierRenameSave").disabled)e.preventDefault();
+  });
+  $("supplierRenameForm").addEventListener("submit",async e=>{
+    e.preventDefault();
+    const save=$("supplierRenameSave");
+    if(!isAdmin || save.disabled)return;
+    const dialog=$("supplierRenameDialog");
+    const {resourceId,previousName}=dialog.dataset;
+    const name=resourceNameText($("supplierRenameName").value);
+    if(!name){
+      $("supplierRenameError").textContent="Saisis le nom du produit.";
+      return;
+    }
+    if(name===previousName){dialog.close();return;}
+    const drafts=supplierDrafts();
+    save.disabled=$("supplierRenameCancel").disabled=true;
+    $("supplierRenameError").textContent="";
+    try{
+      const {error}=await db.rpc("rename_supplier_product",{id:resourceId,previous_name:previousName,name});
+      if(error)throw error;
+      dialog.close();
+      await loadLocalState(false,true);
+      restoreSupplierDrafts(drafts);
+      toast("Nom du produit mis à jour.");
+    }catch(error){
+      $("supplierRenameError").textContent=error.message;
+    }finally{
+      save.disabled=$("supplierRenameCancel").disabled=false;
     }
   });
   $("addSupplierPlace").addEventListener("click",()=>openSupplierAdd(null));
@@ -4543,6 +4608,7 @@ $('navigationSave').addEventListener('click',async()=>{
       renderInventory();
       renderSuppliers();
       if($("supplierAddDialog").open)$("supplierAddDialog").close();
+      if($("supplierRenameDialog").open)$("supplierRenameDialog").close();
     }
     document.body.classList.toggle("locked",!unlocked);
     app.hidden = !unlocked;
