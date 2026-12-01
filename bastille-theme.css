@@ -343,31 +343,44 @@ main .card.metric.accent .sub { color: var(--bastille-gold) !important; }
 }
 
 .saloon-menu-sheet {
+  --menu-ink: #351f16;
+  --menu-wine: #662b29;
+  --menu-rule: #a37b4c;
   width: 100%;
   container-type: inline-size;
-  padding: clamp(0.85rem, 4vw, 3.75rem);
-  border: 7px double #84623c;
-  box-shadow: inset 0 0 2.5rem #8e653538, 0 10px 24px #140b07a6;
-  background: radial-gradient(ellipse at 50% 28%, #fff4d8, #e8d0a6);
-  color: #382015;
+  padding: clamp(0.65rem, 3.2vw, 3rem);
+  border: 5px double #84623c;
+  box-shadow: inset 0 0 3rem #98713a42, 0 10px 24px #140b07a6;
+  background: radial-gradient(ellipse at 50% 20%, #fff7e2, #eedabb 78%, #e6cca6);
+  color: var(--menu-ink);
   font-family: Georgia, serif;
 }
 
-.saloon-menu-masthead { text-align: center; }
+.saloon-menu-masthead {
+  max-width: 46rem;
+  margin: 0 auto clamp(1.3rem, 3vw, 2.4rem);
+  padding: 1.15rem 0 1.1rem;
+  border-block: 4px double var(--menu-rule);
+  text-align: center;
+  color: var(--menu-wine);
+}
 .saloon-menu-masthead p {
   margin: 0;
-  color: #613a28;
+  color: #69462d;
   font-size: 0.875rem;
   font-weight: 700;
-  letter-spacing: 0.15em;
+  letter-spacing: 0.18em;
   text-transform: uppercase;
 }
+.saloon-menu-masthead .saloon-menu-name {
+  font-size: clamp(1rem, 2vi, 1.3rem);
+  letter-spacing: 0.23em;
+}
 .saloon-menu-masthead h2 {
-  margin: 0.35rem 0 1.4rem;
-  padding-bottom: 0.8rem;
-  border-bottom: 4px double #936b49;
-  color: #572822;
-  font-size: clamp(2.6rem, 7vw, 5rem);
+  margin: 0.3rem 0 0.55rem;
+  font-size: clamp(2.6rem, 6vi, 5.2rem);
+  font-weight: 700;
+  letter-spacing: -0.035em;
   line-height: 1;
 }
 
@@ -375,16 +388,31 @@ main .card.metric.accent .sub { color: var(--bastille-gold) !important; }
   display: grid;
   grid-template-columns: minmax(0, 1fr);
   align-items: start;
-  gap: 1.65rem 2.15rem;
+  gap: 1.25rem;
+  max-width: 70rem;
+  margin-inline: auto;
 }
-@container (min-width: 54.2rem) {
-  .saloon-menu-sections { grid-template-columns: repeat(2, minmax(0, 1fr)); }
+@container (min-width: 48rem) {
+  .saloon-menu-sections:has(.saloon-menu-column + .saloon-menu-column) {
+    grid-template-columns: minmax(0, 0.9fr) minmax(0, 1.1fr);
+  }
+  .saloon-menu-column:only-child { width: min(100%, 42rem); justify-self: center; }
 }
-.saloon-menu-category { min-width: 0; }
-.saloon-menu-category h3 {
-  margin: 0 0 0.35rem;
-  color: #572822;
-  font-size: 1.35rem;
+.saloon-menu-column {
+  min-width: 0;
+  padding: 0 0 0.55rem;
+  border: 1px solid #a37b4c85;
+  background: #fff9eb62;
+}
+.saloon-menu-column h3 {
+  margin: 0;
+  padding: 0.55rem;
+  border-bottom: 3px double #dac195;
+  background: #662b29;
+  color: #fff0d6;
+  font-size: clamp(1.25rem, 3vi, 1.7rem);
+  font-weight: 700;
+  text-align: center;
 }
 .saloon-menu-status:empty { display: none; }
 .saloon-menu-sheet .saloon-menu-status { text-align: center; }
@@ -393,9 +421,9 @@ main .card.metric.accent .sub { color: var(--bastille-gold) !important; }
 .saloon-menu-prices, .saloon-menu-editor-table { width: 100%; border-collapse: collapse; }
 .saloon-menu-prices { min-width: 0; table-layout: fixed; }
 .saloon-menu-prices :is(th,td) {
-  padding: 0.55rem 0.35rem;
+  padding: 0.42rem clamp(0.3rem, 1.25cqi, 0.8rem);
   border: 0;
-  border-bottom: 1px solid #9a715550;
+  border-bottom: 1px dotted #a37b4c8c;
   background: transparent;
   color: inherit;
   font-size: 1rem;
@@ -403,12 +431,26 @@ main .card.metric.accent .sub { color: var(--bastille-gold) !important; }
   white-space: normal;
   overflow-wrap: anywhere;
 }
-.saloon-menu-prices thead th { color: #613a28; font-size: 0.875rem; }
+.saloon-menu-prices thead th {
+  color: #66472f;
+  font-size: 0.82rem;
+  background: #956b3520;
+}
 .saloon-menu-prices :is(th,td):not(:first-child) {
-  width: 26%;
+  width: clamp(4.4rem, 11cqi, 6.75rem);
   text-align: right;
   font-variant-numeric: tabular-nums;
 }
+.saloon-menu-prices tbody th[scope="row"] { text-transform: none; }
+.saloon-menu-prices .saloon-menu-category th {
+  padding-top: 0.75rem;
+  border-bottom: 1px solid #a37b4c80;
+  color: var(--menu-wine);
+  font-size: 1.12rem;
+  letter-spacing: 0;
+  text-transform: none;
+}
+
 .saloon-menu-form {
   display: grid;
   grid-template-columns: repeat(auto-fit,minmax(min(100%,10rem),1fr));

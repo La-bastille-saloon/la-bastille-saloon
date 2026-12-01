@@ -78,14 +78,24 @@ window.openSaloonMenu = function ({db, canEdit, money, costDetail, esc, toast}) 
 
     publicStatus.textContent = groups.length ? "" : "La carte est en préparation.";
     managementStatus.textContent = groups.length ? "" : "Aucun article sur la carte.";
-    sections.innerHTML = groups.map(({key,items}) => `
-      <section class="saloon-menu-category" aria-labelledby="saloon-menu-group-${key}">
-        <h3 id="saloon-menu-group-${key}">${labels[key]}</h3>
-        <table class="saloon-menu-prices" aria-labelledby="saloon-menu-group-${key}">
+    const barCategories = ["alcool","boisson","boisson_chaude","tabac"];
+    const columns = [
+      {id:"bar", title:"Au bar", groups:barCategories.map(key=>groups.find(group=>group.key===key)).filter(Boolean)},
+      {id:"table", title:"À table", groups:groups.filter(({key})=>!barCategories.includes(key))}
+    ];
+    sections.innerHTML = columns.filter(column=>column.groups.length).map(column => `
+      <section class="saloon-menu-column" aria-labelledby="saloon-menu-${column.id}">
+        <h3 id="saloon-menu-${column.id}">${column.title}</h3>
+        <table class="saloon-menu-prices" aria-labelledby="saloon-menu-${column.id}">
           <thead><tr><th scope="col">Article</th><th scope="col">À la carte</th><th scope="col">Vente directe</th></tr></thead>
-          <tbody>${items.map(item => `
-            <tr><th scope="row">${esc(item.name)}</th><td>${formatPrice(item.price)}</td><td>${formatPrice(item.direct_price)}</td></tr>
-          `).join("")}</tbody>
+          ${column.groups.map(({key,items}) => `
+            <tbody>
+              <tr class="saloon-menu-category"><th colspan="3" scope="rowgroup">${labels[key]}</th></tr>
+              ${items.map(item => `
+                <tr><th scope="row">${esc(item.name)}</th><td>${formatPrice(item.price)}</td><td>${formatPrice(item.direct_price)}</td></tr>
+              `).join("")}
+            </tbody>
+          `).join("")}
         </table>
       </section>
     `).join("");

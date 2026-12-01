@@ -1659,7 +1659,7 @@ body{background:#030609 var(--rh-wood) center/650px repeat!important;color:#f2ef
 .recipe-preparation-picker{width:100%}
 tr.recipe-group-heading > th{text-align:left;background:#4f251c;color:#f8e8c9;font-weight:700}
 </style>
-<link rel="stylesheet" href="bastille-theme.css?v=carte-alignement-20261201">
+<link rel="stylesheet" href="bastille-theme.css?v=carte-imprimee-20261201">
 <style>
 body.locked {overflow:hidden}
 #dashboardFinances[hidden], body:not(.is-admin) #dashboardFinances {display:none!important}
@@ -1958,8 +1958,9 @@ body.locked .app, .app[hidden], .bastille-gate[hidden], .bastille-gate [hidden] 
     <section id="saloonMenu" class="view" aria-labelledby="saloonMenuTitle">
       <article class="saloon-menu-sheet">
         <header class="saloon-menu-masthead">
-          <p>Smithfield · Valentine, 1889</p>
+          <p class="saloon-menu-name">Smithfield</p>
           <h2 id="saloonMenuTitle">La Carte</h2>
+          <p class="saloon-menu-place">Valentine · 1889</p>
         </header>
         <p id="saloonMenuStatus" class="saloon-menu-status" role="status"></p>
         <div id="saloonMenuSections" class="saloon-menu-sections"></div>
@@ -2424,7 +2425,7 @@ body.locked .app, .app[hidden], .bastille-gate[hidden], .bastille-gate [hidden] 
 <script src="https://cdn.jsdelivr.net/npm/@supabase/supabase-js@2.119.2"></script>
 <script src="bastille-auth.js?v=1"></script>
 <script src="local-register.js?v=carte-cout-fournisseur"></script>
-<script src="saloon-menu.js?v=4"></script>
+<script src="saloon-menu.js?v=5"></script>
 <script>
 (async function(){
   if (!window.supabase) {
