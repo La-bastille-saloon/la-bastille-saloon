@@ -3044,9 +3044,49 @@ $('navigationSave').addEventListener('click',async()=>{
     const recent=[...state.history].reverse().slice(0,5);
     $("recentPanel").innerHTML=recent.length?recent.map(h=>`<div style="padding:9px 0;border-bottom:1px solid rgba(91,134,173,.12)"><div style="display:flex;justify-content:space-between;gap:10px"><strong style="color:#dce7f0">${esc(typeLabel(h.type))}</strong><span class="muted">${esc(h.date)}</span></div><div class="hint">${esc(h.resourceId?res(h.resourceId)?.name||h.resourceName||"Ressource":h.note||"Caisse")}${h.qty?` · ${h.qty}`:""}</div></div>`).join(""):`<div class="empty">Aucun mouvement enregistré.</div>`;
   }
+  // Group only raw ingredients by the supplier type recorded in Fournisseurs.
+  function inventorySupplierType(s){
+    const place=String(s.place||"").trim(), name=String(s.name||"").trim();
+    const normalize=v=>v.normalize("NFD").replace(/\p{M}/gu,"").toLowerCase();
+    const classify=v=>{
+      if(/\b(fermes?|ranchs?|ranches?|farm|farms|elevage|emerald)\b/.test(v))return "Fermes et ranchs";
+      if(/\b(chasse|chasseur|chasseurs|peche|pecheur|pecheurs|gibier|poissonnerie)\b/.test(v))return "Chasse et pêche";
+      if(/\b(botaniqu\w*|herboristerie|herboriste|rathskeller)\b/.test(v))return "Botanique";
+      if(/\b(distillerie|distillery|distillateur)\b/.test(v))return "Distillerie";
+      if(/\b(tabac|tabacs|tabatiere|tobacco)\b/.test(v))return "Tabac";
+      if(/\b(mines?|minier|miniere|mining)\b/.test(v))return "Mines";
+      if(/\b(general\s*store|epicerie|magasin\s+general|commerce\s+general)\b/.test(v))return "General Store";
+      return null;
+    };
+    return classify(normalize(place))||classify(normalize(name))||place||null;
+  }
+  function inventoryIngredientGroups(resources,suppliers){
+    const rank=["Fermes et ranchs","Chasse et pêche","Botanique","Distillerie","Tabac","Mines","General Store"];
+    const compare=(a,b)=>{
+      const ai=rank.indexOf(a),bi=rank.indexOf(b);
+      return (ai<0?rank.length:ai)-(bi<0?rank.length:bi)||a.localeCompare(b,"fr",{sensitivity:"base"});
+    };
+    const types=new Map();
+    for(const s of suppliers){
+      const label=inventorySupplierType(s);
+      if(!s.resourceId||!label)continue;
+      if(!types.has(s.resourceId))types.set(s.resourceId,new Set());
+      types.get(s.resourceId).add(label);
+    }
+    const keys=new Map(), groups=new Map();
+    for(const resource of resources.filter(r=>r.kind==="ingredient")){
+      const labels=[...(types.get(resource.id)||[])].sort(compare);
+      const label=labels.length?labels.join(" / "):"Fournisseur non renseigné";
+      const key="ingredient-supplier:"+label;
+      keys.set(resource.id,key);groups.set(key,label);
+    }
+    return {keys,groups:[...groups].sort((a,b)=>a[1]==="Fournisseur non renseigné"?1:b[1]==="Fournisseur non renseigné"?-1:compare(a[1],b[1]))};
+  }
   function renderInventory(){
     const inventoryResources=inventoryStockResources();
-    $("inventoryBody").innerHTML=groupedRecipes(inventoryResources,stockType,r=>r.name,
+    const ingredientGroups=inventoryIngredientGroups(inventoryResources,state.suppliers);
+    const groupOf=r=>r.kind==="ingredient"?ingredientGroups.keys.get(r.id):stockType(r);
+    $("inventoryBody").innerHTML=groupedRecipes(inventoryResources,groupOf,r=>r.name,
       (label,rows)=>groupHeading(label,5)+rows.map(r=>{
         const stock=num(r.stock),price=inventoryUnitCost(r);
         const stockCell=isAdmin ? `<input class="inv-stock" type="number" min="0" step="0.01" value="${stock}">` : stock;
@@ -3056,7 +3096,7 @@ $('navigationSave').addEventListener('click',async()=>{
           <td class="resource-name">${esc(resourceNameText(r.name))}</td><td>${stockCell}</td><td>${priceCell}</td>
           <td class="money">${money(stock*price)}</td><td>${status}</td>
         </tr>`;
-      }).join(""),stockGroupList);
+      }).join(""),[...ingredientGroups.groups,...recipeGroupList]);
     $("inventoryCount").textContent=inventoryResources.length+" ressources";
     $("inventoryValue").textContent="Valeur : "+money(stockValue());
   }
