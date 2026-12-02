@@ -847,10 +847,6 @@
     text-align:left;
     text-transform:uppercase;
   }
-  .pharmacy-table th:nth-child(1){width:24%}
-  .pharmacy-table th:nth-child(2){width:14%}
-  .pharmacy-table th:nth-child(3){width:31%}
-  .pharmacy-table th:nth-child(4){width:31%}
   .pharmacy-table td{
     padding:9px 6px;
     border-top:1px solid rgba(98,114,94,.22);
@@ -872,12 +868,6 @@
     font-family:Georgia,"Times New Roman",serif;
     font-size:11px;
     font-weight:800;
-  }
-  .pharmacy-price{
-    color:#8e7555;
-    font-size:10px;
-    font-weight:800;
-    white-space:nowrap;
   }
   .pharmacy-not-sold{display:none!important}
   .pharmacy-qty-box{
@@ -1011,10 +1001,9 @@
     color:#fff1cc;background:rgba(105,28,18,.94);
     letter-spacing:0;overflow-wrap:anywhere;
   }
-  #pharmacy .pharmacy-table th:nth-child(1){width:27%}
-  #pharmacy .pharmacy-table th:nth-child(2){width:15%}
-  #pharmacy .pharmacy-table th:nth-child(3),
-  #pharmacy .pharmacy-table th:nth-child(4){width:29%}
+  #pharmacy .pharmacy-table th:nth-child(1){width:34%}
+  #pharmacy .pharmacy-table th:nth-child(2),
+  #pharmacy .pharmacy-table th:nth-child(3){width:33%}
   #pharmacy .pharmacy-table tr{background:transparent}
   #pharmacy .pharmacy-table td{
     padding:10px 5px;font-size:16px;color:#293428;
@@ -1022,7 +1011,7 @@
     border-color:rgba(104,86,53,.4);overflow-wrap:anywhere;
   }
   #pharmacy .pharmacy-remedy{font-size:16px;line-height:1.45;color:#293428}
-  #pharmacy .pharmacy-price{font-size:16px;color:#5b2e36;white-space:normal}
+  #pharmacy .pharmacy-table td.pharmacy-quantity-cell{vertical-align:top}
   #pharmacy .pharmacy-qty-box{
     display:flex;flex-direction:column;align-items:stretch;gap:6px;
   }
@@ -1055,7 +1044,7 @@
     #pharmacy .pharmacy-glass-ledger-head strong{font-size:21px}
     #pharmacy .pharmacy-table th{font-size:11px;padding:7px 3px}
     #pharmacy .pharmacy-table td{padding:8px 3px}
-    #pharmacy .pharmacy-remedy,#pharmacy .pharmacy-price{font-size:14px}
+    #pharmacy .pharmacy-remedy{font-size:14px}
     #pharmacy .pharmacy-small-btn{font-size:10px}
   }
 #organizeNavigation{margin:10px 0;width:100%;font-size:12px}
@@ -2006,13 +1995,12 @@ body.locked .app, .app[hidden], .bastille-gate[hidden], .bastille-gate [hidden] 
               <thead>
                 <tr>
                   <th>Recette</th>
-                  <th>Prix unité</th>
                   <th>Quantité au comptoir</th>
                   <th>Quantité restante</th>
                 </tr>
               </thead>
               <tbody id="pharmacyBody">
-                <tr><td colspan="4" class="pharmacy-empty">Ouverture de l’armoire…</td></tr>
+                <tr><td colspan="3" class="pharmacy-empty">Ouverture de l’armoire…</td></tr>
               </tbody>
             </table>
           </div>
@@ -3730,31 +3718,29 @@ $('navigationSave').addEventListener('click',async()=>{
     const body=$("pharmacyBody");
     if(!body)return;
     if(!pharmacyItems.length){
-      body.innerHTML='<tr><td colspan="4" class="pharmacy-empty">Aucun produit disponible au comptoir.</td></tr>';
+      body.innerHTML='<tr><td colspan="3" class="pharmacy-empty">Aucun produit disponible au comptoir.</td></tr>';
       return;
     }
     body.innerHTML=groupedRecipes(pharmacyItems,item=>recipeType(item.recipe_type),item=>item.product_name,
-      (label,rows)=>groupHeading(label,4)+rows.map(item=>{
+      (label,rows)=>groupHeading(label,3)+rows.map(item=>{
         const productId=item.product_resource_id;
         const qty=Math.max(0,num(item.pharmacy_quantity));
         const stock=Math.max(0,num(item.stock_quantity));
-        const price='<span class="pharmacy-price">'+money(item.pharmacy_price)+'</span>';
         const currentCell=`<div class="pharmacy-qty-box">
-              <input class="pharmacy-current-qty" type="number" min="0" max="${qty}" step="1" value="${qty}">
+              <input class="pharmacy-current-qty" type="number" min="0" max="${qty}" step="1" value="${qty}" aria-label="Quantité restante au comptoir">
               <button class="btn pharmacy-small-btn pharmacy-count" type="button" data-pharmacy-count-save>Valider</button>
             </div>`;
 
         return `<tr data-pharmacy-product="${esc(productId)}">
           <td class="pharmacy-remedy">${esc(item.product_name||"Recette")}</td>
-          <td>${price}</td>
-          <td>
+          <td class="pharmacy-quantity-cell">
             <div class="pharmacy-qty-box">
               <input class="pharmacy-base-qty" type="number" min="0" max="${stock}" step="1" value="${qty}" aria-label="Quantité mise en vente au comptoir">
               <button class="btn pharmacy-small-btn pharmacy-restock" type="button" data-pharmacy-stock-save>Enregistrer</button>
             </div>
             <small class="hint">Stock total : ${stock}</small>
           </td>
-          <td>${currentCell}</td>
+          <td class="pharmacy-quantity-cell">${currentCell}</td>
         </tr>`;
       }).join(""));
 
@@ -3763,7 +3749,7 @@ $('navigationSave').addEventListener('click',async()=>{
   async function loadPharmacy(silent=false){
     if(pharmacyLoading)return;
     pharmacyLoading=true;
-    if(!silent&&$("pharmacyBody"))$("pharmacyBody").innerHTML='<tr><td colspan="4" class="pharmacy-empty">Ouverture de l’armoire…</td></tr>';
+    if(!silent&&$("pharmacyBody"))$("pharmacyBody").innerHTML='<tr><td colspan="3" class="pharmacy-empty">Ouverture de l’armoire…</td></tr>';
     try{
       await account.reload();
       const {data,error}=await db.rpc("get_pharmacy_inventory");
@@ -3776,7 +3762,7 @@ $('navigationSave').addEventListener('click',async()=>{
       if(isAdmin)$("dashPharmacyValue").textContent=money(pharmacyStockValue());
     }catch(err){
       dbError(err,"Impossible de charger le comptoir.");
-      if($("pharmacyBody"))$("pharmacyBody").innerHTML='<tr><td colspan="4" class="pharmacy-empty">Impossible de charger le comptoir.</td></tr>';
+      if($("pharmacyBody"))$("pharmacyBody").innerHTML='<tr><td colspan="3" class="pharmacy-empty">Impossible de charger le comptoir.</td></tr>';
     }finally{
       pharmacyLoading=false;
     }
