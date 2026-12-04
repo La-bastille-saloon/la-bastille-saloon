@@ -2447,7 +2447,7 @@ body.locked .app, .app[hidden], .bastille-gate[hidden], .bastille-gate [hidden] 
 
 <script src="https://cdn.jsdelivr.net/npm/@supabase/supabase-js@2.119.2"></script>
 <script src="bastille-auth.js?v=staff-remove-v2"></script>
-<script src="local-register.js?v=planning-independant"></script>
+<script src="local-register.js?v=prix-comptoir-2"></script>
 <script src="saloon-menu.js?v=10"></script>
 <script src="direct-sale.js?v=1"></script>
 <script>
@@ -2577,7 +2577,7 @@ function pharmacySaleProfit(h){
   if(h?.type!=="PHARMACIE_VENTE")return 0;
   const soldQty=Math.abs(num(h.qty));
   const revenue=Math.max(0,num(h.cashDelta));
-  const fabricationCost=soldQty*(h.productionUnitCost??recipeBatchCost(recipe(h.resourceId)));
+  const fabricationCost=soldQty*(h.productionUnitCost??recipeUnitCost(h.resourceId));
   return revenue-fabricationCost;
 }
 function monthPharmacyProfit(){
