@@ -292,8 +292,7 @@ window.openLocalRegister = function (remote) {
     function pricingFor(productId,sourceId,name) {
       const pricing=t.pricing.find(row=>row.product_resource_id===productId);
       const entry=menu.find(row=>window.saloonMenuMatchesArticle(row,{id:sourceId,name}));
-      if (!entry) return pricing;
-      return {...pricing,pharmacy_price:entry.price==null?null:entry.price/100};
+      return {...pricing,pharmacy_price:entry?.price==null?null:entry.price/100};
     }
     return t.recipes.filter(row=>row.active).map(recipe=>{
       const id=recipe.product_resource_id;
